@@ -334,11 +334,20 @@ function showSubmitRequestDialog(defaultCategory)
         return
       end
       local pend = _v72LoadQueue("all_pending_requests_json")
-      table.insert(pend, 1, {
+      local reqObj = {
+        id = "req_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)),
         category = cat, title = tt, link = lk, about = ab, by = by, date = os.date("%Y-%m-%d %H:%M")
-      })
+      }
+      table.insert(pend, 1, reqObj)
       if not _vpCheckDailyUploadLimit("content_requests") then return end
       _v72SaveQueue("all_pending_requests_json", pend)
+      -- Export to shared bridge file so Private Admin App receives this request immediately!
+      pcall(function()
+        local sharedP = "/sdcard/Download/VoicePulse_PendingRequests.json"
+        local f = io.open(sharedP, "w")
+        if f then f:write(cjson.encode(pend)) f:close() end
+        if refreshMediaScanner then refreshMediaScanner(sharedP) end
+      end)
       _vpRecordDailyUpload("content_requests")
       pcall(function() _vpNotifyWithBell("New Content Submitted", tostring(cat) .. ": " .. tostring(tt), "") end)
 
@@ -23633,6 +23642,23 @@ function showBlindInstitutesDirectory()
       local pend = _v81LoadPrefArr("VisionProInstitutes", "pending_json")
       table.insert(pend, 1, { category = cat, author = nm, institute = org, course = crs, desc = ds, link = lk, date = os.date("%Y-%m-%d %H:%M") })
       _v81SavePrefArr("VisionProInstitutes", "pending_json", pend)
+      pcall(function()
+        local sharedP = "/sdcard/Download/VoicePulse_PendingRequests.json"
+        local allP = _v72LoadQueue and _v72LoadQueue("all_pending_requests_json") or {}
+        table.insert(allP, 1, {
+          id = "inst_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)),
+          category = "Institute: " .. tostring(cat),
+          title = tostring(org),
+          link = tostring(lk),
+          about = tostring(crs) .. " - " .. tostring(ds),
+          by = tostring(nm),
+          date = os.date("%Y-%m-%d %H:%M")
+        })
+        if _v72SaveQueue then _v72SaveQueue("all_pending_requests_json", allP) end
+        local f = io.open(sharedP, "w")
+        if f then f:write(cjson.encode(allP)) f:close() end
+        if refreshMediaScanner then refreshMediaScanner(sharedP) end
+      end)
       local devNum = tostring(getDevWhatsAppNumber() or ""):gsub("[^0-9]", "")
       if devNum ~= "" then
         local waMsg = "VisionPro Institute Approval Request\nCategory: " .. cat .. "\nBy: " .. nm .. "\nInstitute: " .. org .. "\nCourse/Service: " .. crs .. "\nDetails: " .. ds .. "\nLink/Contact: " .. lk
