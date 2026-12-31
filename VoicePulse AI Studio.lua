@@ -341,13 +341,7 @@ function showSubmitRequestDialog(defaultCategory)
       table.insert(pend, 1, reqObj)
       if not _vpCheckDailyUploadLimit("content_requests") then return end
       _v72SaveQueue("all_pending_requests_json", pend)
-      -- Export to shared bridge file so Private Admin App receives this request immediately!
-      pcall(function()
-        local sharedP = "/sdcard/Download/VoicePulse_PendingRequests.json"
-        local f = io.open(sharedP, "w")
-        if f then f:write(cjson.encode(pend)) f:close() end
-        if refreshMediaScanner then refreshMediaScanner(sharedP) end
-      end)
+
       _vpRecordDailyUpload("content_requests")
       pcall(function() _vpNotifyWithBell("New Content Submitted", tostring(cat) .. ": " .. tostring(tt), "") end)
 
@@ -370,76 +364,304 @@ function showSubmitRequestDialog(defaultCategory)
     .show()
 end
 
+-- =========================================================================
+-- DEVELOPER MODE: Requests, Approval, Publish, Delete, Update Pack
+-- =========================================================================
+-- Optional: put the https link of your hosted VoicePulse_Update.json here
+-- for automatic updates. Leave empty to use WhatsApp / file import only.
+VP_FEED_URL = ""
+VP_PACK_PATH = "/sdcard/Download/VoicePulse_Update.json"
+VP_SECTIONS = { "Community Post", "WhatsApp Group", "WhatsApp Channel", "YouTube", "Instagram", "Facebook", "Institute", "Course (YouTube)", "Website", "App", "Game", "Contact", "Radio Channel", "Live TV Channel" }
+VP_COMM = { "Poetry (شاعری)", "Knowledge (معلومات)", "Islamic (اسلامی)", "Quotes (اقوال)", "Health Tips (صحت)", "Technology (ٹیکنالوجی)" }
+
+local function vpTrim(x) return (tostring(x or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local function vpRead(pref, key)
+  local out = {}
+  pcall(function()
+    local ok, t = pcall(cjson.decode, activity.getSharedPreferences(pref, Context.MODE_PRIVATE).getString(key, "[]"))
+    if ok and type(t) == "table" then out = t end
+  end)
+  return out
+end
+
+local function vpWrite(pref, key, t)
+  pcall(function()
+    activity.getSharedPreferences(pref, Context.MODE_PRIVATE).edit().putString(key, #t == 0 and "[]" or cjson.encode(t)).commit()
+  end)
+end
+
+local function vpTarget(sec)
+  if sec == "Community Post" then return "VisionProCommunityCorner", "posts_json"
+  elseif sec == "WhatsApp Group" or sec == "WhatsApp Channel" or sec == "YouTube" or sec == "Instagram" or sec == "Facebook" then return "VisionProSocialHub", "links_json"
+  elseif sec == "Institute" then return "VisionProInstitutes", "institutes_json"
+  elseif sec == "Contact" then return "VisionProHelpfulPrefs", "approved_helpful_contacts"
+  elseif sec == "Radio Channel" then return "FAV_PREFS", "custom_radio_channels_json"
+  elseif sec == "Live TV Channel" then return "VisionProLiveTVPrefs", "approved_tv_json"
+  end
+  return "VisionProAdminPrefs", "all_approved_requests_json"
+end
+
+local function vpRow(it, old)
+  local sec, t, l, a = it.section, it.title, it.link or "", it.about or ""
+  local by = (it.by and it.by ~= "") and it.by or "VoicePulse Team"
+  local d = it.date or os.date("%Y-%m-%d")
+  local r = { id = it.id, date = d }
+  if sec == "Community Post" then
+    r.category = it.sub or VP_COMM[2]
+    r.title = t
+    r.text = a ~= "" and a or t
+    r.body = r.text
+    r.author = by
+    r.ts = it.ts or os.time()
+    r.likes = old and old.likes or 0
+    r.likedByMe = old and old.likedByMe or false
+  elseif sec == "Institute" then
+    r.category, r.author, r.institute, r.course, r.desc, r.link = "Training (تربیت)", by, t, a, a, l
+  elseif sec == "Contact" then
+    r.name, r.phone, r.desc, r.web, r.city = t, l, a, "", "Pakistan"
+  elseif sec == "Radio Channel" then
+    r.name, r.url, r.country = t, l, "PK"
+  elseif sec == "Live TV Channel" then
+    r.name, r.url, r.group = t, l, "Approved"
+  elseif vpTarget(sec) == "VisionProSocialHub" then
+    r.category, r.author, r.title, r.desc, r.url = sec, by, t, a, l
+  else
+    r.category, r.title, r.link, r.about = sec, t, l, a
+  end
+  return r
+end
+
+local function vpPut(it)
+  local p, k = vpTarget(it.section)
+  local list, keep, old = vpRead(p, k), {}, nil
+  local row = vpRow(it)
+  for _, x in ipairs(list) do
+    local same = x.id == it.id
+      or (row.url and row.url ~= "" and x.url == row.url)
+      or (row.link and row.link ~= "" and x.link == row.link)
+      or (row.text and x.text == row.text)
+    if same then old = old or x else table.insert(keep, x) end
+  end
+  table.insert(keep, 1, vpRow(it, old))
+  vpWrite(p, k, keep)
+end
+
+local function vpRemove(id)
+  for _, sec in ipairs(VP_SECTIONS) do
+    local p, k = vpTarget(sec)
+    local list, keep = vpRead(p, k), {}
+    for _, x in ipairs(list) do if x.id ~= id then table.insert(keep, x) end end
+    if #keep ~= #list then vpWrite(p, k, keep) end
+  end
+end
+
+function vpRead_tv() return vpRead("VisionProLiveTVPrefs", "approved_tv_json") end
+
+function vpApplyStored()
+  for _, id in ipairs(vpRead("VoicePulsePubStore", "deleted_json")) do vpRemove(id) end
+  local items = vpRead("VoicePulsePubStore", "items_json")
+  for i = #items, 1, -1 do pcall(vpPut, items[i]) end
+end
+
+local function vpValid(it)
+  if type(it) ~= "table" or not tostring(it.id):match("^pub_") or vpTrim(it.title) == "" then return false end
+  local l = tostring(it.link or "")
+  if it.section == "Community Post" then return true end
+  if it.section == "Contact" then return l ~= "" end
+  for _, s in ipairs(VP_SECTIONS) do
+    if s == it.section then return l:match("^https?://") ~= nil end
+  end
+  return false
+end
+
+function vpImportPack(raw, silent)
+  raw = tostring(raw or "")
+  local a = raw:find("{", 1, true)
+  local ok, pack = pcall(cjson.decode, a and raw:sub(a) or "")
+  if not ok or type(pack) ~= "table" or pack.vp ~= 1 then
+    if not silent then Toast.makeText(activity, "This is not a valid update pack.", 1).show() end
+    return false
+  end
+  local items = vpRead("VoicePulsePubStore", "items_json")
+  local dels = vpRead("VoicePulsePubStore", "deleted_json")
+  local gone, have = {}, {}
+  for _, id in ipairs(dels) do gone[id] = true end
+  for _, id in ipairs(type(pack.deleted) == "table" and pack.deleted or {}) do
+    if tostring(id):match("^pub_") and not gone[id] then gone[id] = true table.insert(dels, id) end
+  end
+  local keep = {}
+  for _, it in ipairs(items) do if not gone[it.id] then table.insert(keep, it) have[it.id] = true end end
+  local n = 0
+  for _, it in ipairs(type(pack.items) == "table" and pack.items or {}) do
+    if vpValid(it) and not gone[it.id] and not have[it.id] then
+      table.insert(keep, 1, it) have[it.id] = true n = n + 1
+    end
+  end
+  vpWrite("VoicePulsePubStore", "items_json", keep)
+  vpWrite("VoicePulsePubStore", "deleted_json", dels)
+  vpApplyStored()
+  if not silent then Toast.makeText(activity, "Update applied. New items: " .. n, 1).show() speak("Update applied. " .. n .. " new items.") end
+  return true
+end
+
+function vpSyncNow(silent)
+  pcall(function()
+    local f = io.open(VP_PACK_PATH, "r")
+    if f then local raw = f:read("*a") f:close() vpImportPack(raw, true) end
+  end)
+  pcall(vpApplyStored)
+  if VP_FEED_URL ~= "" then
+    Http.get(VP_FEED_URL, function(code, body)
+      if code == 200 then activity.runOnUiThread(Runnable{ run = function() vpImportPack(body, silent) end }) end
+    end)
+  end
+end
+
+function vpAskSend(cat, title, link, about, by)
+  local num = tostring(getDevWhatsAppNumber() or ""):gsub("[^0-9]", "")
+  if num == "" then return end
+  AlertDialog.Builder(activity)
+    .setTitle("Request Public Approval?")
+    .setMessage("Your item is saved on this phone. Send it to the owner so everyone can see it?")
+    .setPositiveButton("Send on WhatsApp", function()
+      local msg = "VisionPro New Request\nCategory: " .. tostring(cat) .. "\nName: " .. tostring(title) .. "\nLink/Number: " .. tostring(link or "") .. "\nAbout: " .. tostring(about or "") .. "\nBy: " .. tostring(by or "")
+      pcall(function() activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" .. num .. "?text=" .. Uri.encode(msg)))) end)
+    end)
+    .setNegativeButton("Only Me", nil)
+    .show()
+end
+
+local function vpParseRequest(msg)
+  msg = tostring(msg or ""):gsub("\r", "") .. "\n"
+  local function line(k) return vpTrim(msg:match("\n?" .. k .. ": ([^\n]*)")) end
+  if msg:find("Institute Approval Request", 1, true) then
+    return { section = "Institute", title = line("Institute"), link = line("Link/Contact"), about = vpTrim(line("Course/Service") .. " - " .. line("Details")), by = line("By") }
+  end
+  local cat = line("Category")
+  local sec, sub = cat:match("^(Community Post) / (.+)$")
+  return { section = sec or cat, sub = sub, title = line("Name"), link = line("Link/Number"),
+    about = vpTrim(msg:match("\nAbout: (.-)\nBy:")), by = vpTrim(msg:match(".*\nBy: ([^\n]*)")) }
+end
+
+local function vpSpinner(sp, list, value)
+  sp.setAdapter(ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, String(list)))
+  for i, v in ipairs(list) do if v == value then sp.setSelection(i - 1) end end
+end
+
+local function vpPublishForm(pre)
+  pre = pre or {}
+  local u = {}
+  local v = loadlayout({ ScrollView, layout_width="fill",
+    { LinearLayout, orientation="vertical", layout_width="fill", padding="14dp",
+      { TextView, text="Section" }, { Spinner, id="sec", layout_width="fill" },
+      { TextView, text="Community folder (only for Community Post)" }, { Spinner, id="sub", layout_width="fill" },
+      { EditText, id="title", hint="Name or title", layout_width="fill" },
+      { EditText, id="link", hint="Link or phone number", layout_width="fill" },
+      { EditText, id="about", hint="Post text or description", layout_width="fill", minLines=3 },
+      { EditText, id="by", hint="Author name", layout_width="fill" } } }, u)
+  vpSpinner(u.sec, VP_SECTIONS, pre.section)
+  vpSpinner(u.sub, VP_COMM, pre.sub)
+  u.title.setText(pre.title or "") u.link.setText(pre.link or "")
+  u.about.setText(pre.about or "") u.by.setText(pre.by or "")
+  AlertDialog.Builder(activity).setTitle("Approve and Publish").setView(v)
+    .setPositiveButton("Publish", function()
+      local it = { id = "pub_" .. os.time() .. "_" .. math.random(1000, 9999),
+        section = VP_SECTIONS[u.sec.getSelectedItemPosition() + 1],
+        sub = VP_COMM[u.sub.getSelectedItemPosition() + 1],
+        title = vpTrim(u.title.getText()), link = vpTrim(u.link.getText()),
+        about = vpTrim(u.about.getText()), by = vpTrim(u.by.getText()),
+        date = os.date("%Y-%m-%d"), ts = os.time() }
+      if it.section ~= "Community Post" and it.section ~= "Contact" and it.link ~= "" and not it.link:match("^https?://") then it.link = "https://" .. it.link end
+      if not vpValid(it) then Toast.makeText(activity, "Title and a valid link are required.", 1).show() vpPublishForm(it) return end
+      local items = vpRead("VoicePulsePubStore", "items_json")
+      table.insert(items, 1, it)
+      vpWrite("VoicePulsePubStore", "items_json", items)
+      vpPut(it)
+      Toast.makeText(activity, "Published here. Share the update pack to send it to users.", 1).show()
+      speak("Published. Now share the update pack.")
+    end)
+    .setNegativeButton("Cancel", nil).show()
+end
+
+local function vpPasteBox(title, button, onText)
+  local ed = EditText(activity)
+  ed.setHint("Paste the WhatsApp message here")
+  ed.setMinLines(5)
+  AlertDialog.Builder(activity).setTitle(title).setView(ed)
+    .setPositiveButton(button, function() onText(tostring(ed.getText())) end)
+    .setNegativeButton("Cancel", nil).show()
+end
+
+function vpShowImport()
+  vpPasteBox("Import Update Pack", "Import", function(t) vpImportPack(t) end)
+end
+
+local function vpSharePack()
+  local items = vpRead("VoicePulsePubStore", "items_json")
+  local dels = vpRead("VoicePulsePubStore", "deleted_json")
+  local pack = { vp = 1 }
+  if #items > 0 then pack.items = items end
+  if #dels > 0 then pack.deleted = dels end
+  local json = cjson.encode(pack)
+  pcall(function() local f = io.open(VP_PACK_PATH, "w") if f then f:write(json) f:close() end end)
+  pcall(function()
+    local i = Intent(Intent.ACTION_SEND)
+    i.setType("text/plain")
+    i.putExtra(Intent.EXTRA_TEXT, "VPUPDATE " .. json)
+    activity.startActivity(Intent.createChooser(i, "Share Update Pack"))
+  end)
+end
+
+local function vpManage()
+  local items = vpRead("VoicePulsePubStore", "items_json")
+  if #items == 0 then Toast.makeText(activity, "Nothing published yet.", 0).show() return end
+  local labels = {}
+  for _, it in ipairs(items) do table.insert(labels, "[" .. it.section .. "] " .. it.title) end
+  AlertDialog.Builder(activity).setTitle("Tap an item to delete")
+    .setItems(String(labels), function(d, w)
+      local it = items[w + 1]
+      AlertDialog.Builder(activity).setTitle("Delete for everyone?").setMessage(it.title)
+        .setPositiveButton("Delete", function()
+          table.remove(items, w + 1)
+          vpWrite("VoicePulsePubStore", "items_json", items)
+          local dels = vpRead("VoicePulsePubStore", "deleted_json")
+          table.insert(dels, it.id)
+          vpWrite("VoicePulsePubStore", "deleted_json", dels)
+          vpRemove(it.id)
+          Toast.makeText(activity, "Deleted. Share the update pack again.", 1).show()
+        end)
+        .setNegativeButton("Cancel", nil).show()
+    end)
+    .setNegativeButton("Close", nil).show()
+end
+
+function vpDevMode()
+  AlertDialog.Builder(activity).setTitle("Developer Mode")
+    .setItems(String{ "Approve a Request (paste message)", "New Post / Upload", "Published Items (Delete)", "Share Update Pack", "Import Update Pack" }, function(d, w)
+      if w == 0 then vpPasteBox("Paste User Request", "Next", function(t) vpPublishForm(vpParseRequest(t)) end)
+      elseif w == 1 then vpPublishForm()
+      elseif w == 2 then vpManage()
+      elseif w == 3 then vpSharePack()
+      else vpShowImport() end
+    end)
+    .setNegativeButton("Close", nil).show()
+end
+
 function _vpOpenUnlockedAdminPanel()
   local opts = String{
-    "Pending User Requests (Approve / Delete)",
-    "Add Content Manually (From WhatsApp)",
-    "View / Delete Approved Items",
+    "Add Content (Playlist / YouTube / Course / Apps / Link)",
     "Add New Radio Channel",
     "Publish Community Post",
+    "View / Delete Published Items",
     "Send Bell Update Alert",
+    "Developer Mode (Approve / Publish / Delete)",
     "Close"
   }
   AlertDialog.Builder(activity)
-    .setTitle("Owner Admin Panel")
+    .setTitle("Owner Panel")
     .setItems(opts, function(d, w)
       if w == 0 then
-        -- 1. Pending User Requests
-        local pend = _v72LoadQueue and _v72LoadQueue("all_pending_requests_json") or {}
-        if #pend == 0 then
-          Toast.makeText(activity, "No pending user requests right now.", 0).show()
-          return
-        end
-        local labels = {}
-        for _, r in ipairs(pend) do
-          table.insert(labels, "[" .. tostring(r.category or "General") .. "] " .. tostring(r.title or "Untitled") .. " - " .. tostring(r.date or ""))
-        end
-        AlertDialog.Builder(activity)
-          .setTitle("Pending Requests (" .. tostring(#pend) .. ")")
-          .setItems(String(labels), function(d2, ri)
-            local req = pend[ri + 1]
-            if not req then return end
-            local actOpts = String{ "Approve & Publish", "Delete Request", "Cancel" }
-            AlertDialog.Builder(activity)
-              .setTitle(tostring(req.title or "Request"))
-              .setMessage("Category: " .. tostring(req.category or "") .. "\nLink: " .. tostring(req.link or "") .. "\nAbout: " .. tostring(req.about or "") .. "\nBy: " .. tostring(req.by or ""))
-              .setItems(actOpts, function(d3, ai)
-                if ai == 0 then
-                  local catL = tostring(req.category or ""):lower()
-                  if catL:find("radio") then
-                    local rp = activity.getSharedPreferences("RadioPrefs", Context.MODE_PRIVATE)
-                    local okR, curR = pcall(cjson.decode, rp.getString("custom_radio_stations", "[]"))
-                    if not okR or type(curR) ~= "table" then curR = {} end
-                    table.insert(curR, { tostring(req.title or "Radio"), tostring(req.link or ""), "PK" })
-                    rp.edit().putString("custom_radio_stations", cjson.encode(curR)).commit()
-                  elseif catL:find("post") or catL:find("community") then
-                    local cp = activity.getSharedPreferences("VoicePulseCommunity", Context.MODE_PRIVATE)
-                    local okP, curP = pcall(cjson.decode, cp.getString("posts_json", "[]"))
-                    if not okP or type(curP) ~= "table" then curP = {} end
-                    table.insert(curP, 1, { id = "post_" .. tostring(os.time()), category = tostring(req.category or "Community"), title = tostring(req.title or ""), body = tostring(req.about or ""), author = tostring(req.by or "User"), date = os.date("%Y-%m-%d %H:%M") })
-                    cp.edit().putString("posts_json", cjson.encode(curP)).commit()
-                  else
-                    local ap = _v72LoadQueue and _v72LoadQueue("all_approved_items_json") or {}
-                    table.insert(ap, 1, { id = "ap_" .. tostring(os.time()) .. "_" .. tostring(math.random(10,99)), category = tostring(req.category or "Approved"), title = tostring(req.title or ""), link = tostring(req.link or ""), about = tostring(req.about or ""), date = os.date("%Y-%m-%d %H:%M") })
-                    if _v72SaveQueue then _v72SaveQueue("all_approved_items_json", ap) end
-                  end
-                  table.remove(pend, ri + 1)
-                  if _v72SaveQueue then _v72SaveQueue("all_pending_requests_json", pend) end
-                  Toast.makeText(activity, "Approved & Published!", 1).show()
-                  if type(_vpNotifyWithBell) == "function" then _vpNotifyWithBell("New Content Approved", tostring(req.title or ""), "Approved and published.") end
-                elseif ai == 1 then
-                  table.remove(pend, ri + 1)
-                  if _v72SaveQueue then _v72SaveQueue("all_pending_requests_json", pend) end
-                  Toast.makeText(activity, "Request deleted.", 0).show()
-                end
-              end)
-              .show()
-          end)
-          .setNegativeButton("Close", nil)
-          .show()
-
-      elseif w == 1 then
-        -- 2. Add Content Manually (e.g. from WhatsApp)
         local fUI = {}
         local cats = { "Playlist", "YouTube", "Course", "Apps", "Institute", "Website", "Radio", "Community Post" }
         local fLay = {
@@ -451,8 +673,8 @@ function _vpOpenUnlockedAdminPanel()
         }
         local fv = loadlayout(fLay, fUI)
         fUI.spCat.setAdapter(ArrayAdapter(activity, android.R.layout.simple_spinner_item, cats))
-        AlertDialog.Builder(activity).setTitle("Add Content Manually").setView(fv)
-          .setPositiveButton("Save", function()
+        AlertDialog.Builder(activity).setTitle("Add & Publish Content").setView(fv)
+          .setPositiveButton("Save & Publish", function()
             local cat = cats[(fUI.spCat.getSelectedItemPosition() or 0) + 1] or "Playlist"
             local tt = tostring(fUI.edTitle.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
             local lk = tostring(fUI.edLink.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -460,38 +682,83 @@ function _vpOpenUnlockedAdminPanel()
             if tt == "" then Toast.makeText(activity, "Title is required.", 0).show() return end
             if cat == "Radio" then
               if lk == "" then Toast.makeText(activity, "Stream URL is required for Radio.", 0).show() return end
-              local rp = activity.getSharedPreferences("RadioPrefs", Context.MODE_PRIVATE)
-              local okR, curR = pcall(cjson.decode, rp.getString("custom_radio_stations", "[]"))
+              local rp = activity.getSharedPreferences("FAV_PREFS", Context.MODE_PRIVATE)
+              local okR, curR = pcall(cjson.decode, rp.getString("custom_radio_channels_json", "[]"))
               if not okR or type(curR) ~= "table" then curR = {} end
-              table.insert(curR, { tt, lk, "PK" })
-              rp.edit().putString("custom_radio_stations", cjson.encode(curR)).commit()
+              table.insert(curR, { name = tt, url = lk, country = "PK" })
+              rp.edit().putString("custom_radio_channels_json", cjson.encode(curR)).commit()
             elseif cat == "Community Post" then
-              local cp = activity.getSharedPreferences("VoicePulseCommunity", Context.MODE_PRIVATE)
+              local cp = activity.getSharedPreferences("VisionProCommunityCorner", Context.MODE_PRIVATE)
               local okP, curP = pcall(cjson.decode, cp.getString("posts_json", "[]"))
               if not okP or type(curP) ~= "table" then curP = {} end
-              table.insert(curP, 1, { id = "post_" .. tostring(os.time()), category = "Community", title = tt, body = ab, author = "Admin", date = os.date("%Y-%m-%d %H:%M") })
+              local _ft = (tt ~= "" and (tt .. "\n\n") or "") .. ab
+              table.insert(curP, 1, { id = "post_" .. tostring(os.time()), category = "Knowledge", title = tt, text = _ft, body = _ft, author = "Admin", date = os.date("%Y-%m-%d"), ts = os.time(), likes = 0, likedByMe = false })
               cp.edit().putString("posts_json", cjson.encode(curP)).commit()
             else
               local ap = _v72LoadQueue and _v72LoadQueue("all_approved_items_json") or {}
               table.insert(ap, 1, { id = "ap_" .. tostring(os.time()) .. "_" .. tostring(math.random(10,99)), category = cat, title = tt, link = lk, about = ab, date = os.date("%Y-%m-%d %H:%M") })
               if _v72SaveQueue then _v72SaveQueue("all_approved_items_json", ap) end
             end
-            Toast.makeText(activity, "Saved & Published to " .. cat .. "!", 1).show()
-            if type(_vpNotifyWithBell) == "function" then _vpNotifyWithBell("New " .. cat .. " Added", tt, tt .. " saved and published.") end
+            Toast.makeText(activity, "Published to " .. cat .. "!", 1).show()
+            if type(_vpNotifyWithBell) == "function" then _vpNotifyWithBell("New " .. cat .. " Added", tt, tt .. " published.") end
+          end)
+          .setNegativeButton("Cancel", nil)
+          .show()
+
+      elseif w == 1 then
+        local fUI = {}
+        local fLay = {
+          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          {EditText, id="edNm", hint="Channel Name", layout_width="fill", singleLine=true, marginBottom="6dp"},
+          {EditText, id="edUr", hint="Stream URL (https://...)", layout_width="fill", singleLine=true}
+        }
+        AlertDialog.Builder(activity).setTitle("Add Radio Channel").setView(loadlayout(fLay, fUI))
+          .setPositiveButton("Save & Publish", function()
+            local nm = tostring(fUI.edNm.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ur = tostring(fUI.edUr.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if nm == "" or ur == "" then Toast.makeText(activity, "Name and URL required.", 0).show() return end
+            local rp = activity.getSharedPreferences("FAV_PREFS", Context.MODE_PRIVATE)
+            local okR, curR = pcall(cjson.decode, rp.getString("custom_radio_channels_json", "[]"))
+            if not okR or type(curR) ~= "table" then curR = {} end
+            table.insert(curR, { name = nm, url = ur, country = "PK" })
+            rp.edit().putString("custom_radio_channels_json", cjson.encode(curR)).commit()
+            Toast.makeText(activity, "Radio channel published!", 0).show()
           end)
           .setNegativeButton("Cancel", nil)
           .show()
 
       elseif w == 2 then
-        -- 3. View / Delete Approved Items
+        local fUI = {}
+        local fLay = {
+          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          {EditText, id="edT", hint="Post Title", layout_width="fill", singleLine=true, marginBottom="6dp"},
+          {EditText, id="edB", hint="Write post content...", layout_width="fill", minLines=4, gravity="top|left"}
+        }
+        AlertDialog.Builder(activity).setTitle("Publish Community Post").setView(loadlayout(fLay, fUI))
+          .setPositiveButton("Save & Publish", function()
+            local tt = tostring(fUI.edT.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local bd = tostring(fUI.edB.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if tt == "" or bd == "" then Toast.makeText(activity, "Title and content required.", 0).show() return end
+            local cp = activity.getSharedPreferences("VisionProCommunityCorner", Context.MODE_PRIVATE)
+            local okP, curP = pcall(cjson.decode, cp.getString("posts_json", "[]"))
+            if not okP or type(curP) ~= "table" then curP = {} end
+            local _ft = (tt ~= "" and (tt .. "\n\n") or "") .. bd
+            table.insert(curP, 1, { id = "post_" .. tostring(os.time()), category = "Knowledge", title = tt, text = _ft, body = _ft, author = "Admin", date = os.date("%Y-%m-%d"), ts = os.time(), likes = 0, likedByMe = false })
+            cp.edit().putString("posts_json", cjson.encode(curP)).commit()
+            if type(_vpNotifyWithBell) == "function" then _vpNotifyWithBell("New Post Published", tt, "Post published.") end
+          end)
+          .setNegativeButton("Cancel", nil)
+          .show()
+
+      elseif w == 3 then
         local ap = _v72LoadQueue and _v72LoadQueue("all_approved_items_json") or {}
-        if #ap == 0 then Toast.makeText(activity, "No approved items yet.", 0).show() return end
+        if #ap == 0 then Toast.makeText(activity, "No published items yet.", 0).show() return end
         local labels = {}
         for _, it in ipairs(ap) do
           table.insert(labels, "[" .. tostring(it.category or "Item") .. "] " .. tostring(it.title or "Untitled"))
         end
         AlertDialog.Builder(activity)
-          .setTitle("Approved Items (" .. tostring(#ap) .. ") - Tap to Delete")
+          .setTitle("Published Items (" .. tostring(#ap) .. ") - Tap to Delete")
           .setItems(String(labels), function(d2, idx)
             local it = ap[idx + 1]
             if not it then return end
@@ -509,54 +776,7 @@ function _vpOpenUnlockedAdminPanel()
           .setNegativeButton("Close", nil)
           .show()
 
-      elseif w == 3 then
-        -- 4. Quick Add Radio Channel
-        local fUI = {}
-        local fLay = {
-          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
-          {EditText, id="edNm", hint="Channel Name", layout_width="fill", singleLine=true, marginBottom="6dp"},
-          {EditText, id="edUr", hint="Stream URL (https://...)", layout_width="fill", singleLine=true}
-        }
-        AlertDialog.Builder(activity).setTitle("Add Radio Channel").setView(loadlayout(fLay, fUI))
-          .setPositiveButton("Save", function()
-            local nm = tostring(fUI.edNm.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            local ur = tostring(fUI.edUr.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            if nm == "" or ur == "" then Toast.makeText(activity, "Name and URL required.", 0).show() return end
-            local rp = activity.getSharedPreferences("RadioPrefs", Context.MODE_PRIVATE)
-            local okR, curR = pcall(cjson.decode, rp.getString("custom_radio_stations", "[]"))
-            if not okR or type(curR) ~= "table" then curR = {} end
-            table.insert(curR, { nm, ur, "PK" })
-            rp.edit().putString("custom_radio_stations", cjson.encode(curR)).commit()
-            Toast.makeText(activity, "Radio channel added!", 0).show()
-          end)
-          .setNegativeButton("Cancel", nil)
-          .show()
-
       elseif w == 4 then
-        -- 5. Quick Publish Community Post
-        local fUI = {}
-        local fLay = {
-          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
-          {EditText, id="edT", hint="Post Title", layout_width="fill", singleLine=true, marginBottom="6dp"},
-          {EditText, id="edB", hint="Write post content...", layout_width="fill", minLines=4, gravity="top|left"}
-        }
-        AlertDialog.Builder(activity).setTitle("Publish Community Post").setView(loadlayout(fLay, fUI))
-          .setPositiveButton("Save", function()
-            local tt = tostring(fUI.edT.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            local bd = tostring(fUI.edB.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            if tt == "" or bd == "" then Toast.makeText(activity, "Title and content required.", 0).show() return end
-            local cp = activity.getSharedPreferences("VoicePulseCommunity", Context.MODE_PRIVATE)
-            local okP, curP = pcall(cjson.decode, cp.getString("posts_json", "[]"))
-            if not okP or type(curP) ~= "table" then curP = {} end
-            table.insert(curP, 1, { id = "post_" .. tostring(os.time()), category = "Community", title = tt, body = bd, author = "Admin", date = os.date("%Y-%m-%d %H:%M") })
-            cp.edit().putString("posts_json", cjson.encode(curP)).commit()
-            if type(_vpNotifyWithBell) == "function" then _vpNotifyWithBell("New Post Published", tt, "Post published.") end
-          end)
-          .setNegativeButton("Cancel", nil)
-          .show()
-
-      elseif w == 5 then
-        -- 6. Send Bell Update Alert
         local fUI = {}
         local fLay = {
           LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
@@ -571,6 +791,8 @@ function _vpOpenUnlockedAdminPanel()
           end)
           .setNegativeButton("Cancel", nil)
           .show()
+      elseif w == 5 then
+        vpDevMode()
       end
     end)
     .show()
@@ -11038,6 +11260,7 @@ function showAddCustomRadioDialog(onAdded)
     table.insert(custom, { name = nm, url = url, country = chosenCC })
     saveCustomRadioChannels(custom)
     speak("Channel " .. nm .. " saved to " .. chosenLbl)
+    vpAskSend("Radio Channel", nm, url, chosenLbl, "")
     Toast.makeText(activity, "Added to " .. chosenLbl .. ": " .. nm, 1).show()
     if onAdded then onAdded() end
   end)
@@ -17998,6 +18221,7 @@ function _v73ShowAddItemChoice(categoryLabel, customKey, onRefresh)
             Toast.makeText(activity, "Added: " .. nm, 0).show()
             speak("Added " .. nm .. " to list.")
             if onRefresh then onRefresh() end
+            vpAskSend(categoryLabel, nm, ur, ab, "")
           end)
           .setNegativeButton("Cancel", nil)
           .show()
@@ -21216,6 +21440,9 @@ function showLiveTvPlayer()
         if isClosed then return end
         if code == 200 and body and body ~= "" then
           currentChannels = parseTvM3U(body, maxN)
+          if catObj.mode == "pk_all" then
+            for _, c in ipairs(vpRead_tv()) do table.insert(currentChannels, 1, c) end
+          end
           ui.tvStatus.setText(catObj.label .. ": " .. #currentChannels .. " channels ready")
           renderTvList()
         else
@@ -23385,6 +23612,8 @@ function showCommunityCorner()
     _v81SavePrefArr("VisionProCommunityCorner", "posts_json", posts)
   end
 
+  vpApplyStored()
+  posts = _v81LoadPrefArr("VisionProCommunityCorner", "posts_json")
   local selectedCat = "All"
   local dateFilter = ""
   local sortRecent = true
@@ -23435,7 +23664,7 @@ function showCommunityCorner()
       local cLay = {
         LinearLayout, orientation="vertical", layout_width="fill", backgroundColor="#FFFFFF", padding="10dp", marginBottom="8dp",
         {TextView, text="Author: " .. tostring(pRef.author or "Member") .. "  [" .. tostring(pRef.category or "") .. " • " .. tostring(pRef.date or "") .. "]", textSize="12sp", textColor="#1565C0", typeface=Typeface.DEFAULT_BOLD, marginBottom="4dp"},
-        {TextView, text=tostring(pRef.text or ""), textSize="14sp", textColor="#212121", marginBottom="6dp"},
+        {TextView, text=tostring(pRef.text or pRef.body or ""), textSize="14sp", textColor="#212121", marginBottom="6dp"},
         {TextView, id="tvLikes", text="Likes: " .. tostring(tonumber(pRef.likes) or 0), textSize="12sp", textColor="#B71C1C", marginBottom="4dp"},
         {LinearLayout, orientation="horizontal", layout_width="fill",
           {Button, id="bCopyP", text="Copy", layout_weight=1, backgroundColor="#FBBC05", textColor="#000000", textSize="11sp", layout_marginRight="2dp", contentDescription="Copy post text"},
@@ -23447,7 +23676,7 @@ function showCommunityCorner()
       cUI.bCopyP.onClick = function()
         pcall(function()
           local cm = activity.getSystemService(Context.CLIPBOARD_SERVICE)
-          cm.setText(tostring(pRef.author) .. "\n" .. tostring(pRef.text))
+          cm.setText(tostring(pRef.author or "Admin") .. "\n" .. tostring(pRef.text or pRef.body or ""))
         end)
         Toast.makeText(activity, "Copied!", 0).show()
         speak("Post copied.")
@@ -23456,7 +23685,7 @@ function showCommunityCorner()
         pcall(function()
           local it = Intent(Intent.ACTION_SEND)
           it.setType("text/plain")
-          it.putExtra(Intent.EXTRA_TEXT, tostring(pRef.author) .. " (" .. tostring(pRef.category) .. "):\n" .. tostring(pRef.text))
+          it.putExtra(Intent.EXTRA_TEXT, tostring(pRef.author or "Admin") .. " (" .. tostring(pRef.category or "") .. "):\n" .. tostring(pRef.text or pRef.body or ""))
           activity.startActivity(Intent.createChooser(it, "Share Post"))
         end)
       end
@@ -23573,6 +23802,7 @@ function showCommunityCorner()
         Toast.makeText(activity, "Approved & published!", 0).show()
         _vpRecordDailyUpload("community_posts")
         _vpNotifyWithBell("New Post Uploaded", "A new post was published in Community Corner.", "Your post passed safety review and has been published.")
+        vpAskSend("Community Post / " .. selC, (body:match("^[^\n]*")), "", body, finalName)
       end
       if not _vpCheckDailyUploadLimit("community_posts") then return end
       -- AI Moderation check if API key available
@@ -23757,6 +23987,7 @@ function showSocialHubDirectory()
       renderLinks()
       Toast.makeText(activity, "Link saved in " .. cat .. "!", 0).show()
       speak("Link saved in " .. cat)
+      vpAskSend(cat, tt, ur, ds, finalName)
     end
   end
 
@@ -28690,6 +28921,18 @@ function showHelpfulCoursesForBlind()
     ui.crBox.addView(bPl)
   end
 
+  for _, req in ipairs(_v72LoadQueue("all_approved_requests_json")) do
+    if tostring(req.category):find("Course", 1, true) then
+      local bC = Button(activity)
+      bC.setText(tostring(req.title))
+      bC.setOnClickListener(View.OnClickListener{ onClick = function()
+        local plId = tostring(req.link):match("[?&]list=([%w_%-]+)")
+        if plId then openPlaylistVideos(plId) else _v67OpenUrl(req.link, "Could not open link.") end
+      end })
+      ui.crBox.addView(bC)
+    end
+  end
+
   local bAddCr = Button(activity)
   bAddCr.setText("Add New Course (Pending Approval)")
   bAddCr.setBackgroundColor(Color.parseColor("#1A73E8"))
@@ -30673,16 +30916,16 @@ function _vpApplyAdminSyncFromFile(silent)
 
   local newCount = 0
 
-  -- 1. Merge approved Radio Channels into custom_radio_stations
+  -- 1. Merge approved Radio Channels into custom_radio_channels_json
   if type(bundle.radioChannels) == "table" then
-    local rp = activity.getSharedPreferences("RadioPrefs", Context.MODE_PRIVATE)
-    local okR, curRad = pcall(cjson.decode, rp.getString("custom_radio_stations", "[]"))
+    local rp = activity.getSharedPreferences("FAV_PREFS", Context.MODE_PRIVATE)
+    local okR, curRad = pcall(cjson.decode, rp.getString("custom_radio_channels_json", "[]"))
     if not okR or type(curRad) ~= "table" then curRad = {} end
     local keptRad = {}
     local seenUrl = {}
     for _, r in ipairs(curRad) do
-      local nm = tostring(r[1] or ""):lower()
-      local ur = tostring(r[2] or ""):lower()
+      local nm = tostring(r.name or r[1] or ""):lower()
+      local ur = tostring(r.url or r[2] or ""):lower()
       if not delMap[nm] then
         table.insert(keptRad, r)
         seenUrl[ur] = true
@@ -30692,17 +30935,17 @@ function _vpApplyAdminSyncFromFile(silent)
       local nm = tostring(ch.name or "")
       local ur = tostring(ch.url or "")
       if nm ~= "" and ur ~= "" and not delMap[nm:lower()] and not delMap[tostring(ch.id or ""):lower()] and not seenUrl[ur:lower()] then
-        table.insert(keptRad, { nm, ur, tostring(ch.country or "PK") })
+        table.insert(keptRad, { name = nm, url = ur, country = tostring(ch.country or "PK") })
         seenUrl[ur:lower()] = true
         newCount = newCount + 1
       end
     end
-    rp.edit().putString("custom_radio_stations", cjson.encode(keptRad)).commit()
+    rp.edit().putString("custom_radio_channels_json", cjson.encode(keptRad)).commit()
   end
 
   -- 2. Merge approved Community Posts into VoicePulseCommunity / saved_posts_json
   if type(bundle.communityPosts) == "table" then
-    local cp = activity.getSharedPreferences("VoicePulseCommunity", Context.MODE_PRIVATE)
+    local cp = activity.getSharedPreferences("VisionProCommunityCorner", Context.MODE_PRIVATE)
     local okP, curPosts = pcall(cjson.decode, cp.getString("posts_json", "[]"))
     if not okP or type(curPosts) ~= "table" then curPosts = {} end
     local keptPosts = {}
@@ -30954,6 +31197,8 @@ if mainList then mainList.onItemClick=function(l,v,p)
         elseif sel == "Sync Approved Content from Admin" then
             local cnt = _vpApplyAdminSyncFromFile(false)
             if cnt == 0 then Toast.makeText(activity, "Already up to date!", 0).show() end
+            vpSyncNow(false)
+            AlertDialog.Builder(activity).setTitle("Sync Content").setMessage("Got an update pack from the owner on WhatsApp? Copy it and import it here.").setPositiveButton("Import Update Pack", function() vpShowImport() end).setNegativeButton("Close", nil).show()
         elseif sel == "View Approved Apps, Courses & Links" then
             _vpShowAdminApprovedDirectory("All")
         elseif sel == "Submit New Request (Radio/TV/Courses/Apps/Games/Web)" then
@@ -31156,8 +31401,9 @@ if mainList then mainList.onItemClick=function(l,v,p)
 end
 end
 pcall(function() _vpApplyAdminSyncFromFile(false) end)
+pcall(function() vpSyncNow(true) end)
 
--- Secret Owner Unlock: 7 quick taps on app title header (within 4 seconds)
+-- Secret Owner Unlock: 9 quick taps on app title header (within 5 seconds)
 -- Zero visible Admin button anywhere in Settings!
 pcall(function()
   if vpTopHeader then
