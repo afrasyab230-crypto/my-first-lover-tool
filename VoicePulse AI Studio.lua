@@ -15,7 +15,7 @@ import "android.widget.*"
 pcall(function() import "android.hardware.camera2.*" end)
 
 -- v60.0 Centralized Version & Safe Cache Helper (Audit Fixes)
-APP_VERSION = "1.2"
+APP_VERSION = "1.1"
 -- blind_tool_v16.zip style multi-key & TTS model rotation chain
 VP_TTS_MODEL_CHAIN = { "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts" }
 -- Auto-duck background music / radio to 10% while TTS audio is playing
@@ -293,18 +293,161 @@ function _v72SaveQueue(key, arr)
   end)
 end
 
+function _vpGetSectionFieldConfig(sec)
+  sec = tostring(sec or "")
+  if sec == "Community Post" then
+    return {
+      tLabel = "Post Title", tHint = "Write post heading or short title",
+      lLabel = "Reference Link (Optional)", lHint = "Optional link (you can leave this empty)",
+      aLabel = "Post Text / Message", aHint = "Write full poetry, quote, Islamic, or knowledge post",
+      bLabel = "Author / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = false, isAudio = false
+    }
+  elseif sec == "My Quran" then
+    return {
+      tLabel = "Surah Name and Reciter", tHint = "e.g. Surah Al-Kahf - Qari Mishary",
+      lLabel = "Audio File or Direct MP3 Link", lHint = "Paste direct MP3 URL (https://...) or pick audio file",
+      aLabel = "Format and Details", aHint = "Format: MP3 / M4A, Reciter name, optional notes",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = true
+    }
+  elseif sec == "Audio Stories" then
+    return {
+      tLabel = "Audio Story Title", tHint = "e.g. Story of Prophet Yusuf / Moral Story",
+      lLabel = "Audio File or Direct Audio Link", lHint = "Paste direct MP3/M4A URL (https://...) or pick audio file",
+      aLabel = "Format and Story Details", aHint = "Format: MP3 / M4A, Narrator name, short summary",
+      bLabel = "Narrator / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = true
+    }
+  elseif sec == "AI News" then
+    return {
+      tLabel = "AI News Headline", tHint = "e.g. New Accessible AI Update Released",
+      lLabel = "YouTube Channel or News Link (Optional)", lHint = "Paste https://youtube.com/... or https://... news link",
+      aLabel = "Full News Details", aHint = "Write full AI news update, summary, and key points",
+      bLabel = "Reporter / Developer Name (Optional)", bHint = "Your name or channel name (optional)",
+      needLink = false, isAudio = false
+    }
+  elseif sec == "Audio Braille Recordings" then
+    return {
+      tLabel = "Braille Recording Title", tHint = "e.g. English Braille Contraction Chart Part 1",
+      lLabel = "Audio File or Direct Audio Link", lHint = "Paste direct MP3/M4A URL (https://...) or pick audio file",
+      aLabel = "Format and Recording Details", aHint = "Format: MP3 / M4A, Reader name, language / chart part",
+      bLabel = "Recorded By / Your Name (Optional)", bHint = "Reader or uploader name (optional)",
+      needLink = true, isAudio = true
+    }
+  elseif sec == "Radio Channel" then
+    return {
+      tLabel = "Radio Channel Name", tHint = "e.g. FM 101 Islamabad",
+      lLabel = "Radio Stream URL", lHint = "Paste live stream link (https://.../stream)",
+      aLabel = "Format and City / Country", aHint = "Format: MP3 / AAC / M3U8 stream, City or Country",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Live TV Channel" then
+    return {
+      tLabel = "TV Channel Name", tHint = "e.g. Madani Channel / PTV News",
+      lLabel = "TV Stream URL (M3U8 / Live Link)", lHint = "Paste live TV stream link (https://...m3u8)",
+      aLabel = "Format and Category", aHint = "Format: M3U8 / HLS, News / Islamic / Entertainment",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "YouTube" or sec == "Course (YouTube)" then
+    return {
+      tLabel = "YouTube Channel or Course Name", tHint = "e.g. Spoken English Course",
+      lLabel = "YouTube Link (Video / Playlist / Channel)", lHint = "Paste https://youtube.com/... or https://youtu.be/...",
+      aLabel = "About This Course or Channel", aHint = "What users will learn, language, level",
+      bLabel = "Creator / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "WhatsApp Group" or sec == "WhatsApp Channel" then
+    return {
+      tLabel = sec .. " Name", tHint = "e.g. Accessibility Tech Help",
+      lLabel = "WhatsApp Invite Link", lHint = "Paste https://chat.whatsapp.com/... or channel link",
+      aLabel = "About Group or Channel", aHint = "Topic, language, and rules",
+      bLabel = "Admin / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Instagram" or sec == "Facebook" then
+    return {
+      tLabel = sec .. " Page or Account Name", tHint = "e.g. VoicePulse Official",
+      lLabel = sec .. " Link", lHint = "Paste full https:// profile or page link",
+      aLabel = "About This Page or Account", aHint = "Short description of content shared",
+      bLabel = "Admin / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "App" or sec == "Game" then
+    return {
+      tLabel = sec .. " Name", tHint = "e.g. Talking Compass",
+      lLabel = "Play Store or Download Link", lHint = "Paste https://play.google.com/... or download link",
+      aLabel = "Format and Accessibility Notes", aHint = "Format: Play Store / APK, screen reader notes",
+      bLabel = "Developer / Your Name (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Website" then
+    return {
+      tLabel = "Website Name", tHint = "e.g. Accessible Books Library",
+      lLabel = "Website URL", lHint = "Paste https://example.com",
+      aLabel = "About This Website", aHint = "Services and resources available",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Institute" then
+    return {
+      tLabel = "Institute Name", tHint = "e.g. Sunrise Blind Institute",
+      lLabel = "Website or Contact Phone", lHint = "Paste https://... or phone number",
+      aLabel = "Courses and Services Offered", aHint = "Training courses, city, and timings",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Contact" then
+    return {
+      tLabel = "Person or Service Name", tHint = "e.g. Emergency Helpline",
+      lLabel = "Phone Number (with country code)", lHint = "e.g. +92 300 0000000",
+      aLabel = "Service Details and City", aHint = "What help is provided, city, and timings",
+      bLabel = "Submitted By (Optional)", bHint = "Your name (optional)",
+      needLink = true, isAudio = false
+    }
+  elseif sec == "Notification" then
+    return {
+      tLabel = "Notification Heading", tHint = "e.g. New Update Available",
+      lLabel = "Optional Link", lHint = "Leave empty or paste link",
+      aLabel = "Notification Message", aHint = "Write the announcement message for users",
+      bLabel = "Sender (Optional)", bHint = "VoicePulse Team",
+      needLink = false, isAudio = false
+    }
+  end
+  return {
+    tLabel = "Item Name or Title", tHint = "Enter name or title",
+    lLabel = "Link, URL, or Phone Number", lHint = "Paste link or phone number",
+    aLabel = "Format and Description", aHint = "Describe format and details",
+    bLabel = "Your Name (Optional)", bHint = "Your name (optional)",
+    needLink = true, isAudio = false
+  }
+end
+
 function showSubmitRequestDialog(defaultCategory)
-  local cats = { "Contact", "Course (YouTube)", "Website", "App", "Game", "Radio Channel", "Live TV Channel" }
+  local cats = {
+    "AI News", "Audio Braille Recordings", "Community Post", "Radio Channel", "Live TV Channel",
+    "Course (YouTube)", "YouTube", "WhatsApp Group", "WhatsApp Channel",
+    "Facebook", "Instagram", "Institute", "Website", "App", "Game", "Contact"
+  }
   local ui = {}
   local lay = {
     ScrollView, layout_width="fill", layout_height="wrap_content",
     {LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
-      {TextView, text="Request to Add (" .. tostring(defaultCategory or "Item") .. ")", textSize="16sp", textColor="#FFFFFF", backgroundColor="#1565C0", padding="10dp", gravity="center", typeface=Typeface.DEFAULT_BOLD},
-      {TextView, text="Category:", textSize="12sp", textColor="#333333", paddingTop="6dp"},
+      {TextView, id="tvHeader", text="Request to Add (" .. tostring(defaultCategory or "Item") .. ")", textSize="16sp", textColor="#FFFFFF", backgroundColor="#1565C0", padding="10dp", gravity="center", typeface=Typeface.DEFAULT_BOLD},
+      {TextView, text="Folder / Category:", textSize="12sp", textColor="#333333", paddingTop="8dp"},
       {Spinner, id="spCat", layout_width="fill"},
+      {TextView, id="lbTitle", text="Name / Title:", textSize="12sp", textColor="#222222", paddingTop="6dp"},
       {EditText, id="edRTitle", hint="Name / Title", layout_width="fill", singleLine=true},
+      {TextView, id="lbLink", text="Link / File / Phone:", textSize="12sp", textColor="#222222", paddingTop="6dp"},
       {EditText, id="edRLink", hint="Link / Stream URL / Phone Number", layout_width="fill", singleLine=true},
-      {EditText, id="edRAbout", hint="About / Description (optional)", layout_width="fill"},
+      {Button, id="btPickAud", text="Pick Audio File from Phone", layout_width="fill", visibility=8, marginTop="4dp"},
+      {CheckBox, id="cbAllowShare", text="Allow Sharing (Users can share this audio)", checked=true, visibility=8, layout_width="fill", paddingTop="4dp"},
+      {CheckBox, id="cbAllowDownload", text="Allow Download (Show Download button)", checked=true, visibility=8, layout_width="fill"},
+      {TextView, id="lbAbout", text="Format / Description:", textSize="12sp", textColor="#222222", paddingTop="6dp"},
+      {EditText, id="edRAbout", hint="About / Format / Description", layout_width="fill", minLines=2},
+      {TextView, id="lbBy", text="Your Name (Optional):", textSize="12sp", textColor="#222222", paddingTop="6dp"},
       {EditText, id="edRBy", hint="Your Name (optional)", layout_width="fill", singleLine=true}
     }
   }
@@ -312,27 +455,126 @@ function showSubmitRequestDialog(defaultCategory)
   local cArr = ArrayList()
   for _, c in ipairs(cats) do cArr.add(c) end
   ui.spCat.setAdapter(ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, cArr))
+
+  local function applyCfg(cat)
+    local cfg = _vpGetSectionFieldConfig(cat)
+    ui.tvHeader.setText("Add / Request: " .. tostring(cat))
+    ui.lbTitle.setText(cfg.tLabel .. ":")
+    ui.edRTitle.setHint(cfg.tHint)
+    ui.lbLink.setText(cfg.lLabel .. ":")
+    ui.edRLink.setHint(cfg.lHint)
+    ui.lbAbout.setText(cfg.aLabel .. ":")
+    ui.edRAbout.setHint(cfg.aHint)
+    ui.lbBy.setText(cfg.bLabel .. ":")
+    ui.edRBy.setHint(cfg.bHint)
+    if ui.btPickAud then
+      ui.btPickAud.setVisibility(cfg.isAudio and 0 or 8)
+    end
+    if ui.cbAllowShare then
+      ui.cbAllowShare.setVisibility(cfg.isAudio and 0 or 8)
+    end
+    if ui.cbAllowDownload then
+      ui.cbAllowDownload.setVisibility(cfg.isAudio and 0 or 8)
+    end
+  end
+
+  local initCat = cats[1]
   if defaultCategory then
     for i, c in ipairs(cats) do
-      if c:lower():find(tostring(defaultCategory):lower(), 1, true) then
+      if c:lower() == tostring(defaultCategory):lower() or c:lower():find(tostring(defaultCategory):lower(), 1, true) then
         ui.spCat.setSelection(i - 1)
+        initCat = c
         break
       end
     end
   end
+  applyCfg(initCat)
+
+  ui.spCat.onItemSelectedListener = luajava.createProxy("android.widget.AdapterView$OnItemSelectedListener", {
+    onItemSelected = function(parent, v, pos, id)
+      local c = cats[pos + 1] or cats[1]
+      applyCfg(c)
+    end,
+    onNothingSelected = function(parent) end
+  })
+
+  ui.btPickAud.onClick = function()
+    if type(_vpPickQuranAudio) == "function" then
+      _vpPickQuranAudio(function(realPath, fn)
+        ui.edRLink.setText(tostring(realPath or ""))
+        if tostring(ui.edRTitle.getText() or ""):gsub("%s+", "") == "" then
+          ui.edRTitle.setText(tostring(fn or ""))
+        end
+        Toast.makeText(activity, "Audio file selected!", 0).show()
+      end)
+    else
+      Toast.makeText(activity, "Paste direct audio link instead.", 0).show()
+    end
+  end
 
   AlertDialog.Builder(activity).setView(view)
-    .setPositiveButton("Submit for Approval", function()
+    .setPositiveButton("Submit / Save", function()
       local cat = cats[ui.spCat.getSelectedItemPosition() + 1] or tostring(defaultCategory or "Other")
+      local cfg = _vpGetSectionFieldConfig(cat)
       local tt = tostring(ui.edRTitle.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
       local lk = tostring(ui.edRLink.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
       local ab = tostring(ui.edRAbout.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
       local by = tostring(ui.edRBy.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-      if tt == "" or lk == "" then
-        Toast.makeText(activity, "Please enter both Name and Link/Number.", 0).show()
-        speak("Please enter both name and link or number.")
+      if tt == "" or (cfg.needLink and lk == "") then
+        Toast.makeText(activity, "Please fill: " .. cfg.tLabel .. (cfg.needLink and (" and " .. cfg.lLabel) or ""), 1).show()
+        speak("Please fill " .. cfg.tLabel .. (cfg.needLink and (" and " .. cfg.lLabel) or ""))
         return
       end
+
+      local allowShare = true
+      local allowDownload = true
+      if ui.cbAllowShare then pcall(function() allowShare = ui.cbAllowShare.isChecked() end) end
+      if ui.cbAllowDownload then pcall(function() allowDownload = ui.cbAllowDownload.isChecked() end) end
+
+      local isDirectPublish = (cat == "AI News" or cat == "Audio Braille Recordings" or cat == "YouTube" or cat == "Course (YouTube)")
+      if isDirectPublish then
+        if not _vpCheckDailyUploadLimit("content_requests") then return end
+        if cat == "AI News" then
+          local sp = activity.getSharedPreferences("VisionProAINews", Context.MODE_PRIVATE)
+          local ok, t = pcall(cjson.decode, sp.getString("news_json", "[]"))
+          if not ok or type(t) ~= "table" then t = {} end
+          if lk ~= "" and not lk:match("^https?://") then lk = "https://" .. lk end
+          local ytL = ((lk:lower():find("youtube.com", 1, true) or lk:lower():find("youtu.be", 1, true)) and lk or "")
+          table.insert(t, 1, { id = "ainews_u_" .. os.time() .. "_" .. math.random(10,99), title = tt, body = ab, text = ab, link = lk, youtubeUrl = ytL, author = (by ~= "" and by or "Community User"), date = os.date("%Y-%m-%d"), ts = os.time(), _source = "user" })
+          sp.edit().putString("news_json", cjson.encode(t)).commit()
+        elseif cat == "Audio Stories" then
+          local sp = activity.getSharedPreferences("VisionProAudioStories", Context.MODE_PRIVATE)
+          local ok, t = pcall(cjson.decode, sp.getString("user_stories_json", "[]"))
+          if not ok or type(t) ~= "table" then t = {} end
+          table.insert(t, 1, { id = "story_u_" .. os.time() .. "_" .. math.random(10,99), name = tt, url = lk, filename = lk:match("([^/]+)$") or "", about = ab, narrator = by, allowShare = allowShare, allowDownload = allowDownload, date = os.date("%Y-%m-%d") })
+          sp.edit().putString("user_stories_json", cjson.encode(t)).commit()
+        elseif cat == "Audio Braille Recordings" then
+          local sp = activity.getSharedPreferences("VisionProBrailleAudio", Context.MODE_PRIVATE)
+          local ok, t = pcall(cjson.decode, sp.getString("user_braille_json", "[]"))
+          if not ok or type(t) ~= "table" then t = {} end
+          table.insert(t, 1, { id = "braille_u_" .. os.time() .. "_" .. math.random(10,99), name = tt, url = lk, filename = lk:match("([^/]+)$") or "", about = ab, author = by, allowShare = allowShare, allowDownload = allowDownload, date = os.date("%Y-%m-%d") })
+          sp.edit().putString("user_braille_json", cjson.encode(t)).commit()
+        elseif cat == "My Quran" then
+          local sp = activity.getSharedPreferences("VisionProMyQuran", Context.MODE_PRIVATE)
+          local ok, t = pcall(cjson.decode, sp.getString("user_surahs_json", "[]"))
+          if not ok or type(t) ~= "table" then t = {} end
+          table.insert(t, 1, { id = "quran_u_" .. os.time() .. "_" .. math.random(10,99), name = tt, url = lk, filename = lk:match("([^/]+)$") or "", about = ab, reciter = by, allowShare = allowShare, allowDownload = allowDownload, date = os.date("%Y-%m-%d") })
+          sp.edit().putString("user_surahs_json", cjson.encode(t)).commit()
+        elseif cat == "YouTube" or cat == "Course (YouTube)" then
+          if not lk:match("^https?://") then lk = "https://" .. lk end
+          local sp = activity.getSharedPreferences("VisionProSocialHub", Context.MODE_PRIVATE)
+          local ok, t = pcall(cjson.decode, sp.getString("links_json", "[]"))
+          if not ok or type(t) ~= "table" then t = {} end
+          table.insert(t, 1, { id = "yt_u_" .. os.time() .. "_" .. math.random(10,99), category = cat, author = (by ~= "" and by or "Community User"), title = tt, desc = ab, url = lk, date = os.date("%Y-%m-%d") })
+          sp.edit().putString("links_json", cjson.encode(t)).commit()
+        end
+        _vpRecordDailyUpload("content_requests")
+        if type(_vpRefreshMainTabs) == "function" then pcall(_vpRefreshMainTabs) end
+        pcall(function() _vpNotifyWithBell("New Upload Published", tostring(cat) .. ": " .. tostring(tt), "New upload published in " .. tostring(cat) .. ": " .. tostring(tt)) end)
+        Toast.makeText(activity, "Published live in " .. tostring(cat) .. "!", 1).show()
+        return
+      end
+
       local pend = _v72LoadQueue("all_pending_requests_json")
       local reqObj = {
         id = "req_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)),
@@ -371,7 +613,7 @@ end
 -- for automatic updates. Leave empty to use WhatsApp / file import only.
 VP_FEED_URL = ""
 VP_PACK_PATH = "/sdcard/Download/VoicePulse_Update.json"
-VP_SECTIONS = { "Community Post", "WhatsApp Group", "WhatsApp Channel", "YouTube", "Instagram", "Facebook", "Institute", "Course (YouTube)", "Website", "App", "Game", "Contact", "Radio Channel", "Live TV Channel" }
+VP_SECTIONS = { "Community Post", "AI News", "Audio Braille Recordings", "Notification", "WhatsApp Group", "WhatsApp Channel", "YouTube", "Instagram", "Facebook", "Institute", "Course (YouTube)", "Website", "App", "Game", "Contact", "Radio Channel", "Live TV Channel" }
 VP_COMM = { "Poetry (شاعری)", "Knowledge (معلومات)", "Islamic (اسلامی)", "Quotes (اقوال)", "Health Tips (صحت)", "Technology (ٹیکنالوجی)" }
 
 local function vpTrim(x) return (tostring(x or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -396,6 +638,11 @@ local function vpTarget(sec)
   elseif sec == "WhatsApp Group" or sec == "WhatsApp Channel" or sec == "YouTube" or sec == "Instagram" or sec == "Facebook" then return "VisionProSocialHub", "links_json"
   elseif sec == "Institute" then return "VisionProInstitutes", "institutes_json"
   elseif sec == "Contact" then return "VisionProHelpfulPrefs", "approved_helpful_contacts"
+  elseif sec == "My Quran" then return "VisionProMyQuran", "approved_surahs_json"
+  elseif sec == "Audio Stories" then return "VisionProAudioStories", "approved_stories_json"
+  elseif sec == "AI News" then return "VisionProAINews", "news_json"
+  elseif sec == "Audio Braille Recordings" then return "VisionProBrailleAudio", "approved_braille_json"
+  elseif sec == "Notification" then return "VoicePulseNotifs", "notifs_json"
   elseif sec == "Radio Channel" then return "FAV_PREFS", "custom_radio_channels_json"
   elseif sec == "Live TV Channel" then return "VisionProLiveTVPrefs", "approved_tv_json"
   end
@@ -420,6 +667,15 @@ local function vpRow(it, old)
     r.category, r.author, r.institute, r.course, r.desc, r.link = "Training (تربیت)", by, t, a, a, l
   elseif sec == "Contact" then
     r.name, r.phone, r.desc, r.web, r.city = t, l, a, "", "Pakistan"
+  elseif sec == "AI News" then
+    r.title, r.text, r.body, r.link, r.youtubeUrl, r.author, r.ts = t, (a ~= "" and a or t), (a ~= "" and a or t), l, ((l:lower():find("youtube.com", 1, true) or l:lower():find("youtu.be", 1, true)) and l or ""), by, (it.ts or os.time())
+    r._source = "admin"
+  elseif sec == "My Quran" or sec == "Audio Stories" or sec == "Audio Braille Recordings" then
+    r.name, r.title, r.url, r.filename, r.reciter, r.author, r.about, r.ts = t, t, l, (it.filename or ""), by, by, a, (it.ts or os.time())
+    r.allowShare = (it.allowShare ~= false)
+    r.allowDownload = (it.allowDownload ~= false)
+  elseif sec == "Notification" then
+    r.title, r.message, r.read, r.ts = t, (a ~= "" and a or l), false, (it.ts or os.time())
   elseif sec == "Radio Channel" then
     r.name, r.url, r.country = t, l, "PK"
   elseif sec == "Live TV Channel" then
@@ -467,7 +723,8 @@ end
 local function vpValid(it)
   if type(it) ~= "table" or not tostring(it.id):match("^pub_") or vpTrim(it.title) == "" then return false end
   local l = tostring(it.link or "")
-  if it.section == "Community Post" then return true end
+  if it.section == "Community Post" or it.section == "Notification" or it.section == "AI News" then return true end
+  if it.section == "My Quran" or it.section == "Audio Stories" or it.section == "Audio Braille Recordings" then return l ~= "" or vpTrim(it.filename) ~= "" end
   if it.section == "Contact" then return l ~= "" end
   for _, s in ipairs(VP_SECTIONS) do
     if s == it.section then return l:match("^https?://") ~= nil end
@@ -554,14 +811,54 @@ local function vpPublishForm(pre)
   local u = {}
   local v = loadlayout({ ScrollView, layout_width="fill",
     { LinearLayout, orientation="vertical", layout_width="fill", padding="14dp",
-      { TextView, text="Section" }, { Spinner, id="sec", layout_width="fill" },
-      { TextView, text="Community folder (only for Community Post)" }, { Spinner, id="sub", layout_width="fill" },
-      { EditText, id="title", hint="Name or title", layout_width="fill" },
-      { EditText, id="link", hint="Link or phone number", layout_width="fill" },
-      { EditText, id="about", hint="Post text or description", layout_width="fill", minLines=3 },
-      { EditText, id="by", hint="Author name", layout_width="fill" } } }, u)
+      { TextView, text="Choose Folder / Section" }, { Spinner, id="sec", layout_width="fill" },
+      { TextView, id="lbSub", text="Community folder (only for Community Post)" }, { Spinner, id="sub", layout_width="fill" },
+      { TextView, id="lbTitle", text="Name or Title" }, { EditText, id="title", hint="Name or title", layout_width="fill" },
+      { TextView, id="lbLink", text="Link or Audio File" }, { EditText, id="link", hint="Link or phone number", layout_width="fill" },
+      { Button, id="btPickAud", text="Pick Audio File from Phone", layout_width="fill", visibility=8, marginTop="4dp" },
+      { CheckBox, id="cbAllowShare", text="Allow Sharing (Users can share this audio)", checked=true, visibility=8, layout_width="fill", paddingTop="4dp" },
+      { CheckBox, id="cbAllowDownload", text="Allow Download (Show Download button)", checked=true, visibility=8, layout_width="fill" },
+      { TextView, id="lbAbout", text="Format / Description / Post Text" }, { EditText, id="about", hint="Post text or description", layout_width="fill", minLines=3 },
+      { TextView, id="lbBy", text="Author / Narrator Name" }, { EditText, id="by", hint="Author name", layout_width="fill" } } }, u)
   vpSpinner(u.sec, VP_SECTIONS, pre.section)
   vpSpinner(u.sub, VP_COMM, pre.sub)
+
+  local function applyDevCfg(sec)
+    local cfg = _vpGetSectionFieldConfig(sec)
+    local isComm = (sec == "Community Post")
+    u.lbSub.setVisibility(isComm and 0 or 8)
+    u.sub.setVisibility(isComm and 0 or 8)
+    u.lbTitle.setText(cfg.tLabel)
+    u.title.setHint(cfg.tHint)
+    u.lbLink.setText(cfg.lLabel)
+    u.link.setHint(cfg.lHint)
+    u.lbAbout.setText(cfg.aLabel)
+    u.about.setHint(cfg.aHint)
+    u.lbBy.setText(cfg.bLabel)
+    u.by.setHint(cfg.bHint)
+    u.btPickAud.setVisibility(cfg.isAudio and 0 or 8)
+    if u.cbAllowShare then u.cbAllowShare.setVisibility(cfg.isAudio and 0 or 8) end
+    if u.cbAllowDownload then u.cbAllowDownload.setVisibility(cfg.isAudio and 0 or 8) end
+  end
+
+  local initSec = pre.section or VP_SECTIONS[1]
+  applyDevCfg(initSec)
+  u.sec.onItemSelectedListener = luajava.createProxy("android.widget.AdapterView$OnItemSelectedListener", {
+    onItemSelected = function(parent, view, pos, id)
+      applyDevCfg(VP_SECTIONS[pos + 1] or VP_SECTIONS[1])
+    end,
+    onNothingSelected = function(parent) end
+  })
+  u.btPickAud.onClick = function()
+    if type(_vpPickQuranAudio) == "function" then
+      _vpPickQuranAudio(function(realPath, fn)
+        u.link.setText(tostring(realPath or ""))
+        if vpTrim(u.title.getText()) == "" then u.title.setText(tostring(fn or "")) end
+        Toast.makeText(activity, "Audio file selected!", 0).show()
+      end)
+    end
+  end
+
   u.title.setText(pre.title or "") u.link.setText(pre.link or "")
   u.about.setText(pre.about or "") u.by.setText(pre.by or "")
   AlertDialog.Builder(activity).setTitle("Approve and Publish").setView(v)
@@ -571,15 +868,27 @@ local function vpPublishForm(pre)
         sub = VP_COMM[u.sub.getSelectedItemPosition() + 1],
         title = vpTrim(u.title.getText()), link = vpTrim(u.link.getText()),
         about = vpTrim(u.about.getText()), by = vpTrim(u.by.getText()),
+        allowShare = (not u.cbAllowShare) or u.cbAllowShare.isChecked(),
+        allowDownload = (not u.cbAllowDownload) or u.cbAllowDownload.isChecked(),
         date = os.date("%Y-%m-%d"), ts = os.time() }
-      if it.section ~= "Community Post" and it.section ~= "Contact" and it.link ~= "" and not it.link:match("^https?://") then it.link = "https://" .. it.link end
-      if not vpValid(it) then Toast.makeText(activity, "Title and a valid link are required.", 1).show() vpPublishForm(it) return end
+      if it.section ~= "Community Post" and it.section ~= "Notification" and it.section ~= "Contact" and it.section ~= "My Quran" and it.section ~= "Audio Stories" and it.section ~= "Audio Braille Recordings" and it.link ~= "" and not it.link:match("^https?://") then it.link = "https://" .. it.link end
+      if (it.section == "My Quran" or it.section == "Audio Stories" or it.section == "Audio Braille Recordings") and it.link ~= "" and not it.link:match("^https?://") and not it.link:match("^/") and not it.link:match("^content://") then
+        it.filename = it.link
+      end
+      if not vpValid(it) then
+        local cfg = _vpGetSectionFieldConfig(it.section)
+        Toast.makeText(activity, "Required: " .. cfg.tLabel .. (cfg.needLink and (" and " .. cfg.lLabel) or ""), 1).show()
+        vpPublishForm(it)
+        return
+      end
       local items = vpRead("VoicePulsePubStore", "items_json")
       table.insert(items, 1, it)
       vpWrite("VoicePulsePubStore", "items_json", items)
       vpPut(it)
-      Toast.makeText(activity, "Published here. Share the update pack to send it to users.", 1).show()
-      speak("Published. Now share the update pack.")
+      if type(_vpRefreshMainTabs) == "function" then pcall(_vpRefreshMainTabs) end
+      pcall(function() _vpNotifyWithBell("New " .. tostring(it.section), tostring(it.title), "New " .. tostring(it.section) .. " published: " .. tostring(it.title)) end)
+      Toast.makeText(activity, "Published to " .. it.section .. ". Share update pack for all users.", 1).show()
+      speak("Published to " .. it.section .. ". Now share the update pack.")
     end)
     .setNegativeButton("Cancel", nil).show()
 end
@@ -638,12 +947,24 @@ end
 
 function vpDevMode()
   AlertDialog.Builder(activity).setTitle("Developer Mode")
-    .setItems(String{ "Approve a Request (paste message)", "New Post / Upload", "Published Items (Delete)", "Share Update Pack", "Import Update Pack" }, function(d, w)
+    .setItems(String{
+      "Approve Request (Paste WhatsApp Message)",
+      "Approve Request (Pending Queue)",
+      "New Post / Upload (Quran, Notifs, Links)",
+      "Delete Any User Post / Audio / Video",
+      "Published Items (Delete for Everyone)",
+      "Share Update Pack",
+      "Import Update Pack",
+      "App Usage Stats"
+    }, function(d, w)
       if w == 0 then vpPasteBox("Paste User Request", "Next", function(t) vpPublishForm(vpParseRequest(t)) end)
-      elseif w == 1 then vpPublishForm()
-      elseif w == 2 then vpManage()
-      elseif w == 3 then vpSharePack()
-      else vpShowImport() end
+      elseif w == 1 then if type(_vpApprovePendingRequests) == "function" then _vpApprovePendingRequests() else vpPasteBox("Paste User Request", "Next", function(t) vpPublishForm(vpParseRequest(t)) end) end
+      elseif w == 2 then vpPublishForm()
+      elseif w == 3 then if type(_vpDeleteAnyContentDialog) == "function" then _vpDeleteAnyContentDialog() else vpManage() end
+      elseif w == 4 then vpManage()
+      elseif w == 5 then vpSharePack()
+      elseif w == 6 then vpShowImport()
+      elseif w == 7 then if type(_vpShowUsageStats) == "function" then _vpShowUsageStats() end end
     end)
     .setNegativeButton("Close", nil).show()
 end
@@ -653,9 +974,11 @@ function _vpOpenUnlockedAdminPanel()
     "Add Content (Playlist / YouTube / Course / Apps / Link)",
     "Add New Radio Channel",
     "Publish Community Post",
-    "View / Delete Published Items",
-    "Send Bell Update Alert",
-    "Developer Mode (Approve / Publish / Delete)",
+    "Delete Any User Post / Audio / Video",
+    "Send Bell Update Alert (Notifications)",
+    "Developer Mode (Approve / Publish / Delete / Quran)",
+    "Approve Request (Pending Queue)",
+    "App Usage Stats",
     "Close"
   }
   AlertDialog.Builder(activity)
@@ -751,30 +1074,11 @@ function _vpOpenUnlockedAdminPanel()
           .show()
 
       elseif w == 3 then
-        local ap = _v72LoadQueue and _v72LoadQueue("all_approved_items_json") or {}
-        if #ap == 0 then Toast.makeText(activity, "No published items yet.", 0).show() return end
-        local labels = {}
-        for _, it in ipairs(ap) do
-          table.insert(labels, "[" .. tostring(it.category or "Item") .. "] " .. tostring(it.title or "Untitled"))
+        if type(_vpDeleteAnyContentDialog) == "function" then
+          _vpDeleteAnyContentDialog()
+        else
+          vpManage()
         end
-        AlertDialog.Builder(activity)
-          .setTitle("Published Items (" .. tostring(#ap) .. ") - Tap to Delete")
-          .setItems(String(labels), function(d2, idx)
-            local it = ap[idx + 1]
-            if not it then return end
-            AlertDialog.Builder(activity)
-              .setTitle("Delete Item?")
-              .setMessage("Remove \"" .. tostring(it.title) .. "\"?")
-              .setPositiveButton("Delete", function()
-                table.remove(ap, idx + 1)
-                if _v72SaveQueue then _v72SaveQueue("all_approved_items_json", ap) end
-                Toast.makeText(activity, "Deleted.", 0).show()
-              end)
-              .setNegativeButton("Cancel", nil)
-              .show()
-          end)
-          .setNegativeButton("Close", nil)
-          .show()
 
       elseif w == 4 then
         local fUI = {}
@@ -793,6 +1097,10 @@ function _vpOpenUnlockedAdminPanel()
           .show()
       elseif w == 5 then
         vpDevMode()
+      elseif w == 6 then
+        if type(_vpApprovePendingRequests) == "function" then _vpApprovePendingRequests() end
+      elseif w == 7 then
+        if type(_vpShowUsageStats) == "function" then _vpShowUsageStats() end
       end
     end)
     .show()
@@ -1912,6 +2220,19 @@ function onActivityResult(requestCode, resultCode, data)
       vpActiveRecState.shareDevAudio = false
       Toast.makeText(activity, "Device Audio Sharing permission cancelled.", 0).show()
     end
+  elseif requestCode == 972 then
+    if resultCode == Activity.RESULT_OK and data ~= nil then
+      pcall(function()
+        local uri = data.getData()
+        if uri and _vpQuranPickCallback then
+          local cb = _vpQuranPickCallback
+          _vpQuranPickCallback = nil
+          cb(uri)
+        end
+      end)
+    else
+      _vpQuranPickCallback = nil
+    end
   end
 end
 
@@ -2501,11 +2822,23 @@ function showCodeRunner()
     {TextView, text="Live Code Runner", textSize="22sp", textColor="#1A73E8", typeface=Typeface.DEFAULT_BOLD, layout_gravity="center", layout_marginBottom="10dp"},
     {EditText, id="codeName", hint="Enter Code Name (e.g. My Website)", layout_width="fill", singleLine=true, textSize="16sp", textColor="#000000", padding="10dp"},
     {EditText, id="codeEditor", hint="Write your HTML, CSS, JS code here...", layout_width="fill", layout_height="260dp", gravity="top", backgroundColor="#F5F5F5", padding="12dp", marginTop="10dp", typeface=Typeface.MONOSPACE, textSize="14sp"},
-    {Button, id="runBtn", text="RUN PREVIEW", layout_width="fill", marginTop="12dp", backgroundColor="#4CAF50", textColor="#FFFFFF", typeface=Typeface.DEFAULT_BOLD, padding="15dp"}
+    {Button, id="bigCodeBtn", text="OPEN IN BIG CODE EDITOR (PAGED)", layout_width="fill", marginTop="8dp", backgroundColor="#1A73E8", textColor="#FFFFFF", padding="10dp"},
+    {Button, id="runBtn", text="RUN PREVIEW", layout_width="fill", marginTop="8dp", backgroundColor="#4CAF50", textColor="#FFFFFF", typeface=Typeface.DEFAULT_BOLD, padding="15dp"}
   }
 
   local view = loadlayout(lay, ui)
+  _vpMakeEditTextSafe(ui.codeEditor, true)
   local dlg = AlertDialog.Builder(activity).setView(view).show()
+  ui.bigCodeBtn.onClick = function()
+    local curCode = tostring(ui.codeEditor.getText() or "")
+    _vpOpenBigTextEditor("Live Code Editor", curCode, function(mergedCode)
+      if #mergedCode <= 12000 then
+        ui.codeEditor.setText(mergedCode)
+      else
+        Toast.makeText(activity, "Large code updated (" .. tostring(#mergedCode) .. " chars). Use Share inside Big Editor.", 1).show()
+      end
+    end, { isCode = true })
+  end
 
   ui.runBtn.onClick = function()
     local cName = ui.codeName.getText().toString()
@@ -3920,7 +4253,7 @@ function openFolder(categoryName)
         table.insert(filteredIndices, i)
         table.insert(adpData, {
           itemTitle = {text = (nTitle ~= "" and nTitle or "Untitled Note"), visibility = View.VISIBLE},
-          itemText = {text = nBody},
+          itemText = {text = (#nBody > 180 and (nBody:sub(1, 180) .. "... [" .. tostring(#nBody) .. " chars]") or nBody)},
           viewBtn = {
             visibility = isLinkCat and View.VISIBLE or View.GONE,
             onClick = function(v)
@@ -3964,14 +4297,9 @@ function openFolder(categoryName)
           folderDlg.dismiss()
           openAddEditDialog(categoryName, pos)
         elseif which == 1 then
-          local cm = activity.getSystemService(Context.CLIPBOARD_SERVICE)
-          cm.setText(nBody)
-          Toast.makeText(activity, "Copied!", 0).show()
+          _vpSafeCopyBigText(nBody)
         elseif which == 2 then
-          local intent = Intent(Intent.ACTION_SEND)
-          intent.setType("text/plain")
-          intent.putExtra(Intent.EXTRA_TEXT, nBody)
-          activity.startActivity(Intent.createChooser(intent, "Share Note"))
+          _vpSafeShareBigText("Notebook_Note", nBody)
         elseif which == 3 then
           showDeleteConfirm(categoryName, pos, folderDlg)
         end
@@ -4009,6 +4337,23 @@ function _vpMakeEditTextSafe(ed, isMultiline)
     if not ed then return end
     local InputFilterArr = luajava.bindClass("android.text.InputFilter")
     ed.setFilters(InputFilterArr[0])
+    pcall(function()
+      local IT = luajava.bindClass("android.text.InputType")
+      if isMultiline then
+        ed.setInputType(IT.TYPE_CLASS_TEXT | IT.TYPE_TEXT_FLAG_MULTI_LINE | IT.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+      else
+        ed.setInputType(IT.TYPE_CLASS_TEXT | IT.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+      end
+    end)
+    pcall(function()
+      if Build.VERSION.SDK_INT >= 23 then
+        ed.setBreakStrategy(0)
+        ed.setHyphenationFrequency(0)
+      end
+    end)
+    pcall(function()
+      ed.setImportantForAutofill(2)
+    end)
     if isMultiline then
       ed.setSingleLine(false)
       ed.setMaxLines(999999)
@@ -4018,6 +4363,226 @@ function _vpMakeEditTextSafe(ed, isMultiline)
       ed.setMovementMethod(luajava.bindClass("android.text.method.ScrollingMovementMethod").getInstance())
     end
   end)
+end
+
+-- UNIVERSAL BIG TEXT / SOURCE CODE ANTI-HANG ENGINE
+-- Splits arbitrarily huge text (50KB-10MB+) cleanly on line breaks and UTF-8 boundaries
+-- so Android EditText and Jieshuo/TalkBack never hang, freeze, or crash.
+function _vpSplitTextIntoSafePages(rawText, pageSize)
+  local txt = tostring(rawText or "")
+  local limit = tonumber(pageSize) or 8000
+  if txt == "" then return { "" } end
+  local total = #txt
+  if total <= limit then return { txt } end
+  local pages = {}
+  local pos = 1
+  while pos <= total do
+    local endPos = math.min(total, pos + limit - 1)
+    if endPos < total then
+      local searchStart = math.max(pos + math.floor(limit * 0.6), endPos - 1500)
+      local lastNl = nil
+      local cur = txt:find("\n", searchStart, true)
+      while cur and cur <= endPos do
+        lastNl = cur
+        cur = txt:find("\n", cur + 1, true)
+      end
+      if lastNl then endPos = lastNl end
+      while endPos > pos and endPos < total do
+        local b = txt:byte(endPos + 1)
+        if b and b >= 128 and b < 192 then endPos = endPos - 1 else break end
+      end
+    end
+    table.insert(pages, txt:sub(pos, endPos))
+    pos = endPos + 1
+  end
+  if #pages == 0 then pages = { "" } end
+  return pages
+end
+
+function _vpSafeCopyBigText(rawText)
+  local txt = tostring(rawText or "")
+  if #txt > 50000 then
+    local ok = pcall(function()
+      local cm = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+      local ClipData = luajava.bindClass("android.content.ClipData")
+      local clip = txt:sub(1, 50000)
+      cm.setPrimaryClip(ClipData.newPlainText("VoicePulse", clip))
+    end)
+    if ok then
+      Toast.makeText(activity, "Text is very large (" .. tostring(#txt) .. " chars). Copied first 50,000 chars safely. Use Share for full file.", 1).show()
+    else
+      Toast.makeText(activity, "Text too large for clipboard. Use Share Full Text instead.", 1).show()
+    end
+    return
+  end
+  pcall(function()
+    local cm = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+    local ClipData = luajava.bindClass("android.content.ClipData")
+    cm.setPrimaryClip(ClipData.newPlainText("VoicePulse", txt))
+    Toast.makeText(activity, "Copied!", 0).show()
+  end)
+end
+
+function _vpSafeShareBigText(title, rawText)
+  local txt = tostring(rawText or "")
+  local nm = tostring(title or "VoicePulse_Text")
+  if #txt > 45000 then
+    local okF = pcall(function()
+      local safeFn = nm:gsub('[\\/:*?"<>|]', "_")
+      if safeFn == "" then safeFn = "VoicePulse_Text" end
+      local outDir = "/sdcard/Download/VoicePulse_Exports/"
+      pcall(function() File(outDir).mkdirs() end)
+      local outPath = outDir .. safeFn .. "_" .. os.date("%Y%m%d_%H%M%S") .. ".txt"
+      local f = io.open(outPath, "wb")
+      if not f then
+        local ef = activity.getExternalFilesDir(nil)
+        outPath = tostring(ef and ef.getAbsolutePath() or activity.getFilesDir().getAbsolutePath()) .. "/" .. safeFn .. ".txt"
+        f = io.open(outPath, "wb")
+      end
+      if not f then error("Cannot write export file") end
+      f:write(txt)
+      f:close()
+      local fileObj = File(outPath)
+      local fUri = nil
+      pcall(function()
+        local FP = luajava.bindClass("androidx.core.content.FileProvider")
+        fUri = FP.getUriForFile(activity, activity.getPackageName() .. ".fileprovider", fileObj)
+      end)
+      if not fUri then fUri = Uri.fromFile(fileObj) end
+      local si = Intent(Intent.ACTION_SEND)
+      si.setType("text/plain")
+      si.putExtra(Intent.EXTRA_SUBJECT, nm)
+      si.putExtra(Intent.EXTRA_STREAM, fUri)
+      si.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      activity.startActivity(Intent.createChooser(si, "Share Full Text File"))
+    end)
+    if not okF then
+      Toast.makeText(activity, "Could not export large file to share.", 1).show()
+    end
+    return
+  end
+  pcall(function()
+    local si = Intent(Intent.ACTION_SEND)
+    si.setType("text/plain")
+    si.putExtra(Intent.EXTRA_SUBJECT, nm)
+    si.putExtra(Intent.EXTRA_TEXT, txt)
+    activity.startActivity(Intent.createChooser(si, "Share " .. nm))
+  end)
+end
+
+function _vpOpenBigTextEditor(title, fullText, onSave, opts)
+  opts = opts or {}
+  local pageSize = tonumber(opts.pageSize) or 8000
+  local pages = _vpSplitTextIntoSafePages(fullText or "", pageSize)
+  local curIdx = 1
+  local isCode = (opts.isCode == true)
+  local ui = {}
+
+  local lay = {
+    LinearLayout, orientation="vertical", padding="12dp", layout_width="fill", layout_height="fill", backgroundColor="#FFFFFF",
+    { TextView, id="tvHeader", text=tostring(title or "Big Text Editor"), textSize="16sp", textColor="#1A73E8", typeface=Typeface.DEFAULT_BOLD },
+    { TextView, id="tvInfo", text="Page 1 / " .. tostring(#pages), textSize="12sp", textColor="#444444", paddingTop="2dp", paddingBottom="6dp" },
+    { LinearLayout, orientation="horizontal", layout_width="fill", marginBottom="6dp",
+      { Button, id="btPrev", text="Prev", layout_width="0dp", layout_weight=1 },
+      { Button, id="btJump", text="Go Page", layout_width="0dp", layout_weight=1 },
+      { Button, id="btNext", text="Next", layout_width="0dp", layout_weight=1 },
+      { Button, id="btAddPage", text="+ Page", layout_width="0dp", layout_weight=1 }
+    },
+    { EditText, id="edPage", text="", hint="Write or paste text/code on this page...", layout_width="fill", layout_height="290dp", gravity="top|left", backgroundColor="#F5F5F5", padding="10dp", textSize="14sp", typeface=(isCode and Typeface.MONOSPACE or Typeface.DEFAULT) },
+    { LinearLayout, orientation="horizontal", layout_width="fill", marginTop="6dp",
+      { Button, id="btListen", text="Listen", layout_width="0dp", layout_weight=1 },
+      { Button, id="btCopy", text="Copy Page", layout_width="0dp", layout_weight=1 },
+      { Button, id="btShare", text="Share Full", layout_width="0dp", layout_weight=1 }
+    },
+    { LinearLayout, orientation="horizontal", layout_width="fill", marginTop="6dp",
+      { Button, id="btCancel", text="Close", layout_width="0dp", layout_weight=1 },
+      { Button, id="btSave", text="SAVE FULL TEXT", layout_width="0dp", layout_weight=2, backgroundColor="#1A73E8", textColor="#FFFFFF", typeface=Typeface.DEFAULT_BOLD }
+    }
+  }
+  local view = loadlayout(lay, ui)
+  _vpMakeEditTextSafe(ui.edPage, true)
+
+  local function flushCurrent()
+    pages[curIdx] = tostring(ui.edPage.getText() or "")
+  end
+
+  local function totalChars()
+    local c = 0
+    for _, p in ipairs(pages) do c = c + #p end
+    return c
+  end
+
+  local function showPage(newIdx)
+    if newIdx < 1 then newIdx = 1 end
+    if newIdx > #pages then newIdx = #pages end
+    curIdx = newIdx
+    ui.edPage.setText(tostring(pages[curIdx] or ""))
+    ui.edPage.setSelection(0)
+    local tc = totalChars()
+    ui.tvInfo.setText("Page " .. tostring(curIdx) .. " / " .. tostring(#pages) .. "  |  Page chars: " .. tostring(#(pages[curIdx] or "")) .. "  |  Total: " .. tostring(tc))
+  end
+
+  local dlg = AlertDialog.Builder(activity).setView(view).create()
+
+  ui.btPrev.onClick = function()
+    flushCurrent()
+    if curIdx > 1 then showPage(curIdx - 1) else Toast.makeText(activity, "Already on first page.", 0).show() end
+  end
+  ui.btNext.onClick = function()
+    flushCurrent()
+    if curIdx < #pages then showPage(curIdx + 1) else Toast.makeText(activity, "Already on last page.", 0).show() end
+  end
+  ui.btAddPage.onClick = function()
+    flushCurrent()
+    table.insert(pages, curIdx + 1, "")
+    showPage(curIdx + 1)
+    Toast.makeText(activity, "New blank page added.", 0).show()
+  end
+  ui.btJump.onClick = function()
+    flushCurrent()
+    local edN = EditText(activity)
+    edN.setHint("Enter page number (1 to " .. tostring(#pages) .. ")")
+    pcall(function() edN.setInputType(2) end)
+    AlertDialog.Builder(activity)
+      .setTitle("Go to Page")
+      .setView(edN)
+      .setPositiveButton("Go", function()
+        local num = tonumber(tostring(edN.getText() or ""))
+        if num and num >= 1 and num <= #pages then
+          showPage(math.floor(num))
+        else
+          Toast.makeText(activity, "Invalid page number.", 0).show()
+        end
+      end)
+      .setNegativeButton("Cancel", nil)
+      .show()
+  end
+  ui.btListen.onClick = function()
+    flushCurrent()
+    pcall(function() speak(tostring(pages[curIdx] or "")) end)
+  end
+  ui.btCopy.onClick = function()
+    flushCurrent()
+    _vpSafeCopyBigText(tostring(pages[curIdx] or ""))
+  end
+  ui.btShare.onClick = function()
+    flushCurrent()
+    _vpSafeShareBigText(tostring(title or "VoicePulse_Text"), table.concat(pages, ""))
+  end
+  ui.btCancel.onClick = function()
+    dlg.dismiss()
+    if opts.onClose then opts.onClose() end
+  end
+  ui.btSave.onClick = function()
+    flushCurrent()
+    local merged = table.concat(pages, "")
+    if onSave then onSave(merged) end
+    dlg.dismiss()
+    if opts.onClose then opts.onClose() end
+  end
+
+  dlg.show()
+  showPage(1)
 end
 
 function _vpCreatePdfFileFromText(baseName, rawText)
@@ -4126,6 +4691,21 @@ function openAddEditDialog(categoryName, itemIndex)
     currentTitle, currentText = parseNoteEntry(items[itemIndex])
   end
 
+  if #currentText > 12000 then
+    _vpOpenBigTextEditor(
+      (currentTitle ~= "" and currentTitle or categoryName),
+      currentText,
+      function(newMerged)
+        local entry = formatNoteEntry(currentTitle, newMerged)
+        if itemIndex then items[itemIndex] = entry else table.insert(items, 1, entry) end
+        saveCategoryData(categoryName, items)
+        Toast.makeText(activity, "Saved full text (" .. tostring(#newMerged) .. " chars)!", 0).show()
+      end,
+      { isCode = (categoryName == "Source Code"), onClose = function() openFolder(categoryName) end }
+    )
+    return
+  end
+
   local editUI = {}
   local editLay = {
     LinearLayout, orientation="vertical", padding="16dp", layout_width="fill", layout_height="fill", backgroundColor="#FFFFFF",
@@ -4136,6 +4716,7 @@ function openAddEditDialog(categoryName, itemIndex)
       {EditText, id="editBox", text=currentText, hint="Write or paste any size content here (unlimited lines)...", layout_width="fill", layout_height="wrap_content", minLines=12, gravity="top|left", textSize="16sp", padding="12dp", backgroundColor="#F5F5F5", scrollHorizontally=false, typeface=(categoryName == "Source Code" and Typeface.MONOSPACE or Typeface.DEFAULT)}
     },
     {LinearLayout, orientation="horizontal", layout_width="fill", gravity="right", marginTop="10dp",
+      {Button, id="pagedBtn", text="BIG TEXT MODE", style="?android:attr/buttonBarButtonStyle"},
       {Button, id="cancelBtn", text="CANCEL", style="?android:attr/buttonBarButtonStyle"},
       {Button, id="saveBtn", text="SAVE", textColor="#1A73E8", style="?android:attr/buttonBarButtonStyle"}
     }
@@ -4145,6 +4726,23 @@ function openAddEditDialog(categoryName, itemIndex)
   _vpMakeEditTextSafe(editUI.titleBox, false)
   _vpMakeEditTextSafe(editUI.editBox, true)
   local addDlg = AlertDialog.Builder(activity).setTitle(itemIndex and "Edit Item" or "Add to " .. categoryName).setView(view).create()
+
+  editUI.pagedBtn.onClick = function()
+    local tv = tostring(editUI.titleBox.getText() or "")
+    local cv = tostring(editUI.editBox.getText() or "")
+    addDlg.dismiss()
+    _vpOpenBigTextEditor(
+      (tv ~= "" and tv or categoryName),
+      cv,
+      function(newMerged)
+        local entry = formatNoteEntry(tv, newMerged)
+        if itemIndex then items[itemIndex] = entry else table.insert(items, 1, entry) end
+        saveCategoryData(categoryName, items)
+        Toast.makeText(activity, "Saved full text!", 0).show()
+      end,
+      { isCode = (categoryName == "Source Code"), onClose = function() openFolder(categoryName) end }
+    )
+  end
 
   editUI.cancelBtn.onClick = function() addDlg.dismiss() openFolder(categoryName) end
 
@@ -22226,6 +22824,7 @@ function showTextFileCreator()
       {EditText, id="fileContent", hint="Paste huge text or long source code here...", layout_width="fill", layout_height="170dp", gravity="top|left", backgroundColor="#FFFFFF", padding="10dp", typeface=Typeface.MONOSPACE, marginBottom="8dp"},
       {LinearLayout, orientation="horizontal", layout_width="fill", marginBottom="6dp",
         {Button, id="saveBtn", text="CREATE FILE", layout_weight=1, backgroundColor="#00695C", textColor="#FFFFFF", typeface=Typeface.DEFAULT_BOLD, layout_marginRight="3dp"},
+        {Button, id="bigEdBtn", text="Big Editor", layout_weight=0.7, backgroundColor="#1A73E8", textColor="#FFFFFF", layout_marginRight="3dp"},
         {Button, id="clearBtn", text="Clear", layout_weight=0.5, backgroundColor="#757575", textColor="#FFFFFF", layout_marginLeft="3dp"}
       },
       {TextView, id="statusTxt", text="Ready • Enter text above and tap CREATE FILE", textSize="13sp", textColor="#1B5E20", marginBottom="6dp"},
@@ -22238,8 +22837,28 @@ function showTextFileCreator()
     }
   }
   local view = loadlayout(lay, ui)
+  _vpMakeEditTextSafe(ui.fileContent, true)
   local dlg = AlertDialog.Builder(activity).setView(view).setPositiveButton("Close", nil).create()
   ui.extSpin.setAdapter(ArrayAdapter(activity, android.R.layout.simple_spinner_item, exts))
+  ui.bigEdBtn.onClick = function()
+    local curTxt = tostring(ui.fileContent.getText() or "")
+    _vpOpenBigTextEditor("Text & Code Editor", curTxt, function(mergedTxt)
+      local fnBase = tostring(ui.fileName.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      if fnBase == "" then fnBase = "LargeCode_" .. os.date("%Y%m%d_%H%M%S") end
+      local ext = exts[ui.extSpin.getSelectedItemPosition() + 1] or ".txt"
+      if not fnBase:lower():match("%.[a-z0-9]+$") then fnBase = fnBase .. ext end
+      local outPath = txtDir .. fnBase
+      local f = io.open(outPath, "wb")
+      if f then
+        f:write(mergedTxt)
+        f:close()
+        Toast.makeText(activity, "Saved large file: " .. fnBase .. " (" .. tostring(#mergedTxt) .. " chars)", 1).show()
+      else
+        if #mergedTxt <= 12000 then ui.fileContent.setText(mergedTxt) end
+        Toast.makeText(activity, "Could not write file directly.", 1).show()
+      end
+    end, { isCode = true })
+  end
 
   local savedFiles = {}
   local function refreshList()
@@ -23896,7 +24515,7 @@ function showSocialHubDirectory()
       local ref = item
       local btnText = "Open Link"
       if ref.category == "WhatsApp Group" or ref.category == "WhatsApp Channel" then btnText = "Join"
-      elseif ref.category == "YouTube" then btnText = "View on YouTube"
+      elseif ref.category == "YouTube" then btnText = "Open YouTube Link"
       elseif ref.category == "Instagram" then btnText = "Open Instagram"
       elseif ref.category == "Facebook" then btnText = "Open Facebook" end
 
@@ -24174,6 +24793,9 @@ function _vpPlayNotifBell()
 end
 
 function _vpNotifyWithBell(title, message, speakMsg)
+  if type(_vpSaveNotification) == "function" then
+    pcall(function() _vpSaveNotification(title, message) end)
+  end
   local sp = nil
   pcall(function() sp = activity.getSharedPreferences("VisionProBetaPrefs", Context.MODE_PRIVATE) end)
   local allowed = true
@@ -24183,12 +24805,22 @@ function _vpNotifyWithBell(title, message, speakMsg)
   pcall(function()
     local nm = activity.getSystemService(Context.NOTIFICATION_SERVICE)
     if nm then
-      local chId = "voicepulse_alerts_v1"
+      local chId = "voicepulse_alerts_v2"
+      local RM = luajava.bindClass("android.media.RingtoneManager")
+      local sndUri = nil
+      pcall(function() sndUri = RM.getDefaultUri(RM.TYPE_NOTIFICATION) end)
       if Build.VERSION.SDK_INT >= 26 then
         local NC = luajava.bindClass("android.app.NotificationChannel")
-        local ch = NC(chId, "VoicePulse Updates & Posts", nm.IMPORTANCE_HIGH or 4)
-        pcall(function() ch.setDescription("App update alerts and newly uploaded posts") end)
+        local ch = NC(chId, "VoicePulse Loud Alerts & Uploads", nm.IMPORTANCE_HIGH or 4)
+        pcall(function() ch.setDescription("Loud alerts for new audio uploads, posts, and app updates") end)
         pcall(function() ch.enableVibration(true) end)
+        pcall(function()
+          local AA = luajava.bindClass("android.media.AudioAttributes$Builder")()
+            .setUsage(luajava.bindClass("android.media.AudioAttributes").USAGE_NOTIFICATION)
+            .setContentType(luajava.bindClass("android.media.AudioAttributes").CONTENT_TYPE_SONIFICATION)
+            .build()
+          if sndUri then ch.setSound(sndUri, AA) end
+        end)
         nm.createNotificationChannel(ch)
       end
       local NB = luajava.bindClass("android.app.Notification$Builder")
@@ -24196,8 +24828,15 @@ function _vpNotifyWithBell(title, message, speakMsg)
       b.setContentTitle(tostring(title or "VoicePulse Alert"))
       b.setContentText(tostring(message or ""))
       pcall(function() b.setSmallIcon(android.R.drawable.ic_dialog_info) end)
+      pcall(function() b.setPriority(2) end)
+      pcall(function() b.setDefaults(-1) end)
+      if sndUri then pcall(function() b.setSound(sndUri) end) end
       b.setAutoCancel(true)
       nm.notify(math.random(1000, 99999), b.build())
+      pcall(function()
+        local vib = activity.getSystemService(Context.VIBRATOR_SERVICE)
+        if vib then vib.vibrate(400) end
+      end)
     end
   end)
   pcall(function() Toast.makeText(activity, tostring(title) .. ": " .. tostring(message), 1).show() end)
@@ -24265,10 +24904,16 @@ function showHowToUseGuide()
     "7. My Diary & Clean Text-to-Audio (TTS):\n" ..
     "   • My Diary includes a bottom Create PDF button to export your full diary anytime.\n" ..
     "   • Text-to-Audio (TTS) ends cleanly with zero loud pop/burst sound.\n\n" ..
-    "8. Community Corner, Update Alerts & Support:\n" ..
-    "   • Share poetry, knowledge & posts in Community Corner — users receive automatic bell notifications for new posts/uploads and future app updates.\n" ..
+    "8. Audio Braille Recordings & AI News:\n" ..
+    "   • Audio Braille Recordings (right after Media Player Pro): Includes Urdu Braille Chart and English Braille Contraction Chart Parts 1-4 (read by Suleman Ahmed).\n" ..
+    "   • Built-in Player: Supports Play/Pause, Rewind 10s, Forward 10s, Previous, Next, SeekBar, Share, and Download.\n" ..
+    "   • AI News: Developers and users can publish AI news with full details, optional news links, and YouTube channel links. Open Link and Open YouTube Link buttons are built right in, and new AI News triggers loud bell notifications.\n" ..
+    "   • Direct Uploads & Privacy: Users can publish directly to Audio Braille Recordings, AI News, and YouTube, with Allow Sharing and Allow Download toggles for audio uploads.\n\n" ..
+    "9. Notifications, Community Corner & Support:\n" ..
+    "   • Open Notifications right after More Options (Settings) to view all alerts and unread count.\n" ..
+    "   • Share poetry, knowledge & posts in Community Corner — uploads trigger loud bell notifications with sound and vibration.\n" ..
     "   • Open About & Feedback and tap WhatsApp to send a pre-filled help message directly to support.\n\n" ..
-    "9. Special Thanks:\n   Special Thanks to Machi Lovers! A huge thank you to Usman for his amazing support and guidance, and heartfelt thanks to Zeeshan, Hashmat, and Bilal for testing this application and helping make it better!"
+    "10. Special Thanks:\n   Special Thanks to Machi Lovers! A huge thank you to Usman for his amazing support and guidance, and heartfelt thanks to Zeeshan, Hashmat, and Bilal for testing this application and helping make it better!"
   local ed = EditText(activity)
   ed.setText(guide)
   AlertDialog.Builder(activity)
@@ -26733,9 +27378,12 @@ end
 
 local tabs={
   "More Options (Settings)",
+  "Notifications",
   "Media Player Pro",
+  "Audio Braille Recordings",
   "Community Corner (Adab & Maloomat)",
   "Social Hub (Groups & Channels)",
+  "AI News",
   "Blind Institutes & Courses",
   "My Folders",
   "Recent Files & File Manager",
@@ -31215,8 +31863,17 @@ if mainList then mainList.onItemClick=function(l,v,p)
         end
     end).show()
 
+ elseif cmd == "Notifications" or tostring(cmd):match("^Notifications %(") then
+    local okNt, errNt = pcall(showNotificationsCenter)
+    if not okNt then AlertDialog.Builder(activity).setTitle("Notifications Error").setMessage(tostring(errNt)).setPositiveButton("OK", nil).show() end
  elseif cmd=="Media Player Pro" then
     openMediaPlayerMenu()
+ elseif cmd=="AI News" then
+    local okAN, errAN = pcall(showAINewsFolder)
+    if not okAN then AlertDialog.Builder(activity).setTitle("AI News Error").setMessage(tostring(errAN)).setPositiveButton("OK", nil).show() end
+ elseif cmd=="Audio Braille Recordings" then
+    local okAB, errAB = pcall(showAudioBrailleFolder)
+    if not okAB then AlertDialog.Builder(activity).setTitle("Audio Braille Error").setMessage(tostring(errAB)).setPositiveButton("OK", nil).show() end
  elseif cmd=="My Folders" then
     local okMF, errMF = pcall(showMyFolders)
     if not okMF then AlertDialog.Builder(activity).setTitle("My Folders Error").setMessage(tostring(errMF)).setPositiveButton("OK", nil).show() end
@@ -31400,6 +32057,1595 @@ if mainList then mainList.onItemClick=function(l,v,p)
  end
 end
 end
+
+-- =========================================================================
+-- NEW FEATURES MODULE: My Quran, Notifications Center, Pending Request Approval,
+-- Global Delete (Any Post/Audio/Video), and Local App Usage Stats
+-- =========================================================================
+VP_STATS_URL = "" -- Optional: https endpoint for global multi-device user counts
+_vpQuranPickCallback = nil
+
+VP_DEFAULT_QURAN_SURAHS = {
+  {
+    id = "quran_def_mulk",
+    name = "Surah Al-Mulk (Abu Bakr Al-Shatri)",
+    reciter = "Abu Bakr Al-Shatri",
+    filename = "Quran Recitation_ Surah Al-Mulk by Abu Bakr Al-Shatri(MP3_160K).mp3",
+    keywords = { "mulk", "shatri" },
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "quran_def_rahman",
+    name = "Surah Rahman (Mishary Rashid Al-Afasy)",
+    reciter = "Mishary Rashid Al-Afasy",
+    filename = "Surah Rahman (full) Shaikh Mishary Rashid Al Afasy 1424H _ سورة الرحمن كاملة(MP3_160K).mp3",
+    keywords = { "rahman", "الرحمن" },
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "quran_def_yasin",
+    name = "Surah Yasin (Abdur-Rahman As-Sudais)",
+    reciter = "Abdur-Rahman As-Sudais",
+    filename = "Surah Yasin (Yaseen) _ By Sheikh Abdur-Rahman As-Sudais _ Full With Arabic Text (HD) _ 36سورۃ یس(MP3_160K).mp3",
+    keywords = { "yasin", "yaseen", "یس" },
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  }
+}
+
+function _vpGetPersistentAudioDirs(sub)
+  local dirs = {}
+  sub = tostring(sub or "")
+  -- 1. App-private external files dir (works on Android 6-15 without Scoped Storage issues)
+  pcall(function()
+    local ef = activity.getExternalFilesDir(nil)
+    if ef then
+      local base = tostring(ef.getAbsolutePath()) .. "/VoicePulse_Audio/"
+      if sub ~= "" then table.insert(dirs, base .. sub .. "/") end
+      table.insert(dirs, base .. "Quran/")
+      table.insert(dirs, base .. "Stories/")
+      table.insert(dirs, base .. "Braille/")
+      table.insert(dirs, base)
+    end
+  end)
+  -- 2. App-private internal files dir (ultimate guaranteed writable fallback)
+  pcall(function()
+    local inf = activity.getFilesDir()
+    if inf then
+      local base = tostring(inf.getAbsolutePath()) .. "/VoicePulse_Audio/"
+      if sub ~= "" then table.insert(dirs, base .. sub .. "/") end
+      table.insert(dirs, base .. "Quran/")
+      table.insert(dirs, base .. "Stories/")
+      table.insert(dirs, base .. "Braille/")
+      table.insert(dirs, base)
+    end
+  end)
+  -- 3. App Lua dir
+  pcall(function()
+    local ld = activity.getLuaDir()
+    if ld and ld ~= "" then
+      if sub ~= "" then table.insert(dirs, ld .. "/" .. sub:lower() .. "/") end
+      table.insert(dirs, ld .. "/quran/")
+      table.insert(dirs, ld .. "/stories/")
+      table.insert(dirs, ld .. "/braille/")
+      table.insert(dirs, ld .. "/")
+    end
+  end)
+  -- 4. Shared storage folders (for manually copied MP3 files)
+  if sub ~= "" then table.insert(dirs, "/sdcard/VoicePulse/" .. sub .. "/") end
+  table.insert(dirs, "/sdcard/VoicePulse/Quran/")
+  table.insert(dirs, "/sdcard/VoicePulse/Stories/")
+  table.insert(dirs, "/sdcard/VoicePulse/Braille/")
+  table.insert(dirs, "/sdcard/VoicePulse/")
+  table.insert(dirs, "/sdcard/Download/")
+  table.insert(dirs, "/sdcard/Download/VoicePulse_Downloads/")
+  table.insert(dirs, "/sdcard/Music/")
+  table.insert(dirs, "/sdcard/Documents/")
+  table.insert(dirs, "/sdcard/Recordings/")
+  table.insert(dirs, "/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/")
+  table.insert(dirs, "/sdcard/WhatsApp/Media/WhatsApp Audio/")
+  -- Deduplicate while preserving order
+  local uniq, seen = {}, {}
+  for _, d in ipairs(dirs) do
+    if not seen[d] then seen[d] = true table.insert(uniq, d) end
+  end
+  return uniq
+end
+
+function _vpResolveQuranPath(it)
+  if type(it) ~= "table" then return nil end
+  local u = tostring(it.url or it.link or "")
+  if u:match("^https?://") or u:match("^content://") then return u end
+  if u ~= "" then
+    local okE, ex = pcall(function()
+      local f = File(u)
+      return f.exists() and f.length() > 0
+    end)
+    if okE and ex then return u end
+  end
+  local fn = tostring(it.filename or "")
+  if fn == "" and u ~= "" then fn = u:match("([^/]+)$") or u end
+  local dirs = _vpGetPersistentAudioDirs("")
+  -- Pass 1: exact filename match (requires non-empty file)
+  if fn ~= "" then
+    for _, d in ipairs(dirs) do
+      local cand = d .. fn
+      local okEx, ex = pcall(function()
+        local f = File(cand)
+        return f.exists() and f.length() > 0
+      end)
+      if okEx and ex then return cand end
+    end
+  end
+  -- Pass 2: case-insensitive / keyword fuzzy match across audio files
+  local fnLow = fn:lower()
+  local kws = {}
+  if type(it.keywords) == "table" then
+    for _, kw in ipairs(it.keywords) do
+      local kl = tostring(kw or ""):lower()
+      if kl ~= "" then table.insert(kws, kl) end
+    end
+  end
+  -- Also auto-derive a safe keyword from item title if no explicit keywords match
+  local titleTokens = {}
+  if #kws == 0 then
+    local nm = tostring(it.name or it.title or fn):lower()
+    for tok in nm:gmatch("[%w]+") do
+      if #tok >= 4 then table.insert(titleTokens, tok) end
+    end
+  end
+  for _, d in ipairs(dirs) do
+    local okList, files = pcall(function()
+      local dirF = File(d)
+      if dirF.exists() and dirF.isDirectory() then
+        return dirF.listFiles()
+      end
+      return nil
+    end)
+    if okList and files then
+      for idx = 0, #files - 1 do
+        local f = files[idx]
+        local okNm, fName = pcall(function()
+          if f and f.isFile() and f.length() > 0 then return tostring(f.getName() or "") end
+          return nil
+        end)
+        if okNm and fName and fName ~= "" then
+          local fLow = fName:lower()
+          if fLow:match("%.mp3$") or fLow:match("%.m4a$") or fLow:match("%.wav$") or fLow:match("%.ogg$") or fLow:match("%.aac$") then
+            if fnLow ~= "" and fLow == fnLow then
+              return tostring(f.getAbsolutePath())
+            end
+            for _, kw in ipairs(kws) do
+              if fLow:find(kw, 1, true) then
+                return tostring(f.getAbsolutePath())
+              end
+            end
+            if #titleTokens > 0 then
+              local hit = 0
+              for _, tok in ipairs(titleTokens) do
+                if fLow:find(tok, 1, true) then hit = hit + 1 end
+              end
+              if hit >= 2 or (#titleTokens == 1 and hit == 1) then
+                return tostring(f.getAbsolutePath())
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+function _vpGetUriRealPath(uri, subfolder)
+  local sub = tostring(subfolder or "Uploads")
+  local p = tostring(uri or "")
+  -- Always attempt to copy content:// URIs into permanent writable storage
+  -- so playback NEVER breaks after app restart or Scoped Storage expiry.
+  local cr = nil
+  pcall(function() cr = activity.getContentResolver() end)
+  local displayName = nil
+  if cr and p:match("^content://") then
+    pcall(function()
+      local cur = cr.query(uri, nil, nil, nil, nil)
+      if cur and cur.moveToFirst() then
+        local idx = cur.getColumnIndex("_display_name")
+        if idx >= 0 then displayName = tostring(cur.getString(idx) or "") end
+      end
+      if cur then cur.close() end
+    end)
+  end
+  if not displayName or displayName == "" then
+    displayName = p:match("([^/]+)$") or ("audio_" .. os.time() .. ".mp3")
+  end
+  -- Sanitize illegal filename chars while keeping Unicode and extension intact
+  displayName = displayName:gsub('[\\/:*?"<>|]', "_"):gsub("^%s+", ""):gsub("%s+$", "")
+  if displayName == "" then displayName = "audio_" .. os.time() .. ".mp3" end
+  local lowName = displayName:lower()
+  if not (lowName:match("%.mp3$") or lowName:match("%.m4a$") or lowName:match("%.wav$") or lowName:match("%.ogg$") or lowName:match("%.aac$")) then
+    displayName = displayName .. ".mp3"
+  end
+
+  if p:match("^content://") and cr then
+    -- Try app-private external -> app-private internal -> /sdcard/VoicePulse/
+    local candidates = {}
+    pcall(function()
+      local ef = activity.getExternalFilesDir(nil)
+      if ef then table.insert(candidates, tostring(ef.getAbsolutePath()) .. "/VoicePulse_Audio/" .. sub .. "/") end
+    end)
+    pcall(function()
+      local inf = activity.getFilesDir()
+      if inf then table.insert(candidates, tostring(inf.getAbsolutePath()) .. "/VoicePulse_Audio/" .. sub .. "/") end
+    end)
+    table.insert(candidates, "/sdcard/VoicePulse/" .. sub .. "/")
+
+    local FOS = luajava.bindClass("java.io.FileOutputStream")
+    local ByteCls = luajava.bindClass("java.lang.Byte")
+    for _, outDir in ipairs(candidates) do
+      local copiedPath = nil
+      local okCopy = pcall(function()
+        local dF = File(outDir)
+        if not dF.exists() then dF.mkdirs() end
+        local outPath = outDir .. displayName
+        local ins = cr.openInputStream(uri)
+        if not ins then error("openInputStream returned nil") end
+        local fos = FOS(outPath)
+        local buf = luajava.newArray(ByteCls.TYPE, 16384)
+        local len = ins.read(buf)
+        local total = 0
+        while len and len > 0 do
+          fos.write(buf, 0, len)
+          total = total + len
+          len = ins.read(buf)
+        end
+        fos.flush()
+        fos.close()
+        ins.close()
+        if total > 0 and File(outPath).exists() then
+          copiedPath = outPath
+        end
+      end)
+      if okCopy and copiedPath then
+        return copiedPath
+      end
+    end
+  end
+
+  -- Fallback: if uriToPath gives an existing readable file path
+  pcall(function()
+    if type(uriToPath) == "function" then
+      local r = uriToPath(uri)
+      if r and r ~= "" and File(r).exists() and File(r).length() > 0 then p = r end
+    end
+  end)
+  return p
+end
+
+function _vpPickQuranAudio(onDone, subfolder)
+  _vpQuranPickCallback = function(uri)
+    local realPath = _vpGetUriRealPath(uri, subfolder or "Uploads")
+    local fn = tostring(realPath):match("([^/]+)$") or ("Audio_" .. os.time())
+    fn = fn:gsub("%.mp3$", ""):gsub("%.m4a$", ""):gsub("%.wav$", ""):gsub("%.ogg$", ""):gsub("%.aac$", "")
+    if onDone then onDone(realPath, fn) end
+  end
+  pcall(function()
+    local intent = Intent(Intent.ACTION_GET_CONTENT)
+    intent.setType("audio/*")
+    intent.addCategory(Intent.CATEGORY_OPENABLE)
+    pcall(function()
+      intent.putExtra(Intent.EXTRA_MIME_TYPES, String({ "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/ogg", "audio/aac" }))
+    end)
+    activity.startActivityForResult(Intent.createChooser(intent, "Select Audio File"), 972)
+  end)
+end
+
+function _vpLoadAllQuranSurahs()
+  local all = {}
+  local seen = {}
+  local sp = activity.getSharedPreferences("VisionProMyQuran", Context.MODE_PRIVATE)
+  local function addList(rawJson, src)
+    local ok, t = pcall(cjson.decode, rawJson or "[]")
+    if ok and type(t) == "table" then
+      for _, it in ipairs(t) do
+        if type(it) == "table" then
+          local id = tostring(it.id or it.name or it.url or "")
+          if id ~= "" and not seen[id] then
+            seen[id] = true
+            local copy = {}
+            for k, v in pairs(it) do copy[k] = v end
+            copy._source = src
+            table.insert(all, copy)
+          end
+        end
+      end
+    end
+  end
+  addList(sp.getString("approved_surahs_json", "[]"), "admin")
+  addList(sp.getString("user_surahs_json", "[]"), "user")
+  for _, it in ipairs(VP_DEFAULT_QURAN_SURAHS) do
+    if not seen[it.id] then
+      seen[it.id] = true
+      local copy = {}
+      for k, v in pairs(it) do copy[k] = v end
+      copy._source = "default"
+      table.insert(all, copy)
+    end
+  end
+  return all
+end
+
+
+-- BUILT-IN DEFAULT AUDIO PLAYER FOR MY QURAN & AUDIO STORIES
+-- Supports local MP3/M4A/WAV files, content:// URIs, and http/https URLs
+-- Controls: Play/Pause, Rewind 10s, Forward 10s, Previous, Next, Share, SeekBar
+local function _vpFmtMs(ms)
+  local sec = math.max(0, math.floor((tonumber(ms) or 0) / 1000))
+  local m = math.floor(sec / 60)
+  local s = sec % 60
+  return string.format("%02d:%02d", m, s)
+end
+
+function _vpOpenBuiltInAudioPlayer(urls, names, startIdx, folderTitle, metaList)
+  if not urls or #urls == 0 then
+    Toast.makeText(activity, "No playable audio found.", 0).show()
+    return
+  end
+  local idx = math.max(1, math.min(tonumber(startIdx) or 1, #urls))
+  local mp = nil
+  local isPrepared = false
+  local isClosed = false
+  local ui = {}
+  local handler = luajava.bindClass("android.os.Handler")(luajava.bindClass("android.os.Looper").getMainLooper())
+  local MediaPlayerCls = luajava.bindClass("android.media.MediaPlayer")
+  local AudioManagerCls = luajava.bindClass("android.media.AudioManager")
+
+  local lay = {
+    LinearLayout, orientation="vertical", padding="16dp", layout_width="fill",
+    { TextView, id="tvFolder", text=tostring(folderTitle or "Audio Player"), textSize="12sp", textColor="#666666" },
+    { TextView, id="tvTitle", text=tostring(names[idx] or "Audio"), textSize="17sp", textColor="#111111", typeface=Typeface.DEFAULT_BOLD, paddingTop="4dp" },
+    { TextView, id="tvStatus", text="Loading audio...", textSize="13sp", textColor="#1565C0", paddingTop="4dp" },
+    { SeekBar, id="seek", layout_width="fill", paddingTop="10dp", paddingBottom="6dp" },
+    { TextView, id="tvTime", text="00:00 / 00:00", textSize="13sp", textColor="#333333", gravity="center", layout_width="fill", paddingBottom="10dp" },
+    { LinearLayout, orientation="horizontal", layout_width="fill",
+      { Button, id="btPrev", text="Previous", layout_width="0dp", layout_weight=1, layout_height="wrap_content" },
+      { Button, id="btPlay", text="Pause", layout_width="0dp", layout_weight=1, layout_height="wrap_content" },
+      { Button, id="btNext", text="Next", layout_width="0dp", layout_weight=1, layout_height="wrap_content" }
+    },
+    { LinearLayout, orientation="horizontal", layout_width="fill", paddingTop="6dp",
+      { Button, id="btRew", text="Rewind 10s", layout_width="0dp", layout_weight=1, layout_height="wrap_content" },
+      { Button, id="btFwd", text="Forward 10s", layout_width="0dp", layout_weight=1, layout_height="wrap_content" },
+      { Button, id="btShare", text="Share", layout_width="0dp", layout_weight=1, layout_height="wrap_content" },
+      { Button, id="btDownload", text="Download", layout_width="0dp", layout_weight=1, layout_height="wrap_content" }
+    }
+  }
+  local view = loadlayout(lay, ui)
+
+  local dlg = AlertDialog.Builder(activity)
+    .setTitle(tostring(folderTitle or "Audio Player"))
+    .setView(view)
+    .setNegativeButton("Close", nil)
+    .create()
+
+  local tickRun
+  local function releasePlayer()
+    isPrepared = false
+    pcall(function() handler.removeCallbacks(tickRun) end)
+    if mp then
+      pcall(function() if mp.isPlaying() then mp.stop() end end)
+      pcall(function() mp.reset() end)
+      pcall(function() mp.release() end)
+      mp = nil
+    end
+  end
+
+  local function updateTimeUi()
+    if isClosed or not mp or not isPrepared then return end
+    pcall(function()
+      local pos = mp.getCurrentPosition() or 0
+      local dur = mp.getDuration() or 0
+      if dur > 0 then
+        ui.seek.setMax(dur)
+        ui.seek.setProgress(pos)
+      end
+      ui.tvTime.setText(_vpFmtMs(pos) .. " / " .. _vpFmtMs(dur))
+      ui.btPlay.setText(mp.isPlaying() and "Pause" or "Play")
+    end)
+  end
+
+  tickRun = Runnable{
+    run = function()
+      if isClosed then return end
+      updateTimeUi()
+      handler.postDelayed(tickRun, 800)
+    end
+  }
+
+  local function loadTrack(newIdx)
+    if isClosed then return end
+    if newIdx < 1 then newIdx = #urls end
+    if newIdx > #urls then newIdx = 1 end
+    idx = newIdx
+    releasePlayer()
+
+    local src = tostring(urls[idx] or "")
+    local title = tostring(names[idx] or ("Track " .. tostring(idx)))
+    ui.tvTitle.setText(title)
+    ui.tvStatus.setText("Loading (" .. tostring(idx) .. " / " .. tostring(#urls) .. ")...")
+    ui.tvTime.setText("00:00 / 00:00")
+    ui.seek.setProgress(0)
+    ui.btPlay.setText("Play")
+    local curMeta = (type(metaList) == "table" and metaList[idx]) or nil
+    local canDl = (curMeta == nil) or (curMeta.allowDownload ~= false)
+    if ui.btDownload then
+      ui.btDownload.setVisibility(canDl and 0 or 8)
+    end
+
+    if src == "" then
+      ui.tvStatus.setText("Error: Empty audio path or link.")
+      return
+    end
+
+    local okInit, errInit = pcall(function()
+      mp = MediaPlayerCls()
+      pcall(function() mp.setAudioStreamType(AudioManagerCls.STREAM_MUSIC) end)
+      if src:match("^content://") then
+        mp.setDataSource(activity, Uri.parse(src))
+      else
+        mp.setDataSource(src)
+      end
+      mp.setOnPreparedListener(MediaPlayerCls.OnPreparedListener{
+        onPrepared = function(player)
+          if isClosed or mp ~= player then return end
+          isPrepared = true
+          pcall(function() player.start() end)
+          ui.tvStatus.setText("Playing (" .. tostring(idx) .. " / " .. tostring(#urls) .. ")")
+          ui.btPlay.setText("Pause")
+          updateTimeUi()
+          handler.removeCallbacks(tickRun)
+          handler.postDelayed(tickRun, 800)
+        end
+      })
+      mp.setOnCompletionListener(MediaPlayerCls.OnCompletionListener{
+        onCompletion = function(player)
+          if isClosed or mp ~= player then return end
+          if #urls > 1 then
+            loadTrack(idx + 1)
+          else
+            isPrepared = true
+            ui.tvStatus.setText("Finished")
+            ui.btPlay.setText("Play")
+            pcall(function() player.seekTo(0) end)
+            updateTimeUi()
+          end
+        end
+      })
+      mp.setOnErrorListener(MediaPlayerCls.OnErrorListener{
+        onError = function(player, what, extra)
+          if isClosed or mp ~= player then return true end
+          isPrepared = false
+          ui.tvStatus.setText("Playback error (code " .. tostring(what) .. "). Check file or link.")
+          ui.btPlay.setText("Play")
+          return true
+        end
+      })
+      mp.prepareAsync()
+    end)
+    if not okInit then
+      ui.tvStatus.setText("Could not open audio: " .. tostring(errInit))
+      releasePlayer()
+    end
+  end
+
+  ui.btPlay.onClick = function()
+    if not mp or not isPrepared then
+      loadTrack(idx)
+      return
+    end
+    pcall(function()
+      if mp.isPlaying() then
+        mp.pause()
+        ui.tvStatus.setText("Paused (" .. tostring(idx) .. " / " .. tostring(#urls) .. ")")
+        ui.btPlay.setText("Play")
+      else
+        mp.start()
+        ui.tvStatus.setText("Playing (" .. tostring(idx) .. " / " .. tostring(#urls) .. ")")
+        ui.btPlay.setText("Pause")
+      end
+    end)
+  end
+
+  ui.btRew.onClick = function()
+    if not mp or not isPrepared then return end
+    pcall(function()
+      local target = math.max(0, (mp.getCurrentPosition() or 0) - 10000)
+      mp.seekTo(target)
+      updateTimeUi()
+    end)
+  end
+
+  ui.btFwd.onClick = function()
+    if not mp or not isPrepared then return end
+    pcall(function()
+      local dur = mp.getDuration() or 0
+      local target = (mp.getCurrentPosition() or 0) + 10000
+      if dur > 0 and target > dur then target = dur end
+      mp.seekTo(target)
+      updateTimeUi()
+    end)
+  end
+
+  ui.btPrev.onClick = function() loadTrack(idx - 1) end
+  ui.btNext.onClick = function() loadTrack(idx + 1) end
+
+  ui.btShare.onClick = function()
+    local curMeta = (type(metaList) == "table" and metaList[idx]) or nil
+    if curMeta and curMeta.allowShare == false then
+      local blockMsg = "Sharing is turned off by the uploader. You cannot share this audio."
+      Toast.makeText(activity, blockMsg, 1).show()
+      pcall(function() speak(blockMsg) end)
+      AlertDialog.Builder(activity).setTitle("Sharing Disabled").setMessage(blockMsg).setPositiveButton("OK", nil).show()
+      return
+    end
+    local src = tostring(urls[idx] or "")
+    local title = tostring(names[idx] or "Audio")
+    local okSh = pcall(function()
+      local i = Intent(Intent.ACTION_SEND)
+      if src:match("^https?://") then
+        i.setType("text/plain")
+        i.putExtra(Intent.EXTRA_SUBJECT, title)
+        i.putExtra(Intent.EXTRA_TEXT, title .. "\n" .. src)
+      elseif src:match("^content://") then
+        i.setType("audio/*")
+        i.putExtra(Intent.EXTRA_STREAM, Uri.parse(src))
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      else
+        local f = File(src)
+        if f.exists() then
+          i.setType("audio/*")
+          local fUri = nil
+          pcall(function()
+            local FP = luajava.bindClass("androidx.core.content.FileProvider")
+            fUri = FP.getUriForFile(activity, activity.getPackageName() .. ".fileprovider", f)
+          end)
+          if not fUri then
+            fUri = Uri.fromFile(f)
+          end
+          i.putExtra(Intent.EXTRA_STREAM, fUri)
+          i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        else
+          i.setType("text/plain")
+          i.putExtra(Intent.EXTRA_TEXT, title .. "\n" .. src)
+        end
+      end
+      activity.startActivity(Intent.createChooser(i, "Share " .. title))
+    end)
+    if not okSh then
+      Toast.makeText(activity, "Could not share this audio.", 0).show()
+    end
+  end
+
+  if ui.btDownload then
+    ui.btDownload.onClick = function()
+      local curMeta = (type(metaList) == "table" and metaList[idx]) or nil
+      if curMeta and curMeta.allowDownload == false then
+        ui.btDownload.setVisibility(8)
+        return
+      end
+      local src = tostring(urls[idx] or "")
+      local title = tostring(names[idx] or ("audio_" .. tostring(os.time())))
+      local safeName = title:gsub('[\\/:*?"<>|]', "_")
+      if not safeName:lower():match("%.mp3$") and not safeName:lower():match("%.m4a$") and not safeName:lower():match("%.wav$") then
+        safeName = safeName .. ".mp3"
+      end
+      local outDir = "/sdcard/Download/VoicePulse_Downloads/"
+      pcall(function() File(outDir).mkdirs() end)
+      local outPath = outDir .. safeName
+      Toast.makeText(activity, "Downloading " .. title .. "...", 0).show()
+      pcall(function() speak("Downloading " .. title) end)
+      thread(function(srcUrl, dstPath, trackTitle)
+        require "import"
+        import "java.io.File"
+        import "java.io.FileInputStream"
+        import "java.io.FileOutputStream"
+        import "java.net.URL"
+        import "android.net.Uri"
+        local ok, err = pcall(function()
+          local ins = nil
+          if srcUrl:match("^https?://") then
+            local conn = URL(srcUrl).openConnection()
+            conn.setConnectTimeout(15000)
+            conn.setReadTimeout(30000)
+            ins = conn.getInputStream()
+          elseif srcUrl:match("^content://") then
+            ins = activity.getContentResolver().openInputStream(Uri.parse(srcUrl))
+          else
+            ins = FileInputStream(srcUrl)
+          end
+          if not ins then error("Cannot open audio source") end
+          local fos = FileOutputStream(dstPath)
+          local buf = luajava.newArray(luajava.bindClass("java.lang.Byte").TYPE, 16384)
+          local len = ins.read(buf)
+          while len and len > 0 do
+            fos.write(buf, 0, len)
+            len = ins.read(buf)
+          end
+          fos.close()
+          ins.close()
+        end)
+        activity.runOnUiThread(function()
+          if ok then
+            Toast.makeText(activity, "Downloaded to Download/VoicePulse_Downloads/" .. tostring(File(dstPath).getName()), 1).show()
+            pcall(function() speak("Download complete: " .. tostring(trackTitle)) end)
+          else
+            Toast.makeText(activity, "Download failed: " .. tostring(err), 1).show()
+          end
+        end)
+      end, src, outPath, title)
+    end
+  end
+
+  ui.seek.setOnSeekBarChangeListener(luajava.bindClass("android.widget.SeekBar$OnSeekBarChangeListener"){
+    onProgressChanged = function(bar, progress, fromUser)
+      if fromUser and mp and isPrepared then
+        pcall(function() mp.seekTo(progress) end)
+        ui.tvTime.setText(_vpFmtMs(progress) .. " / " .. _vpFmtMs(mp.getDuration() or 0))
+      end
+    end,
+    onStartTrackingTouch = function(bar) end,
+    onStopTrackingTouch = function(bar) end
+  })
+
+  dlg.setOnDismissListener(luajava.createProxy("android.content.DialogInterface$OnDismissListener", {
+    onDismiss = function(dialog)
+      isClosed = true
+      releasePlayer()
+    end
+  }))
+
+  dlg.show()
+  loadTrack(idx)
+end
+
+function showMyQuranFolder()
+  local surahs = _vpLoadAllQuranSurahs()
+  local labels = {}
+  local playNames = {}
+  local playUrls = {}
+  local indexMap = {}
+
+  for i, s in ipairs(surahs) do
+    local resolved = _vpResolveQuranPath(s)
+    local nm = tostring(s.name or s.title or s.filename or "Surah")
+    local status = resolved and "" or " (Copy MP3 to phone)"
+    if s._source == "admin" then status = status .. " [Official]" end
+    table.insert(labels, nm .. status)
+    table.insert(playNames, nm)
+    table.insert(playUrls, resolved or "")
+    table.insert(indexMap, i)
+  end
+  table.insert(labels, "Add Surah (Pick Audio File from Phone)")
+  table.insert(labels, "Add Surah (Paste Audio Link)")
+
+  AlertDialog.Builder(activity)
+    .setTitle("My Quran (" .. tostring(#surahs) .. " Surahs)")
+    .setItems(String(labels), function(d, w)
+      local idx = w + 1
+      if idx <= #surahs then
+        local chosen = surahs[idx]
+        local rUrl = playUrls[idx]
+        if rUrl and rUrl ~= "" then
+          -- Play using the exact same built-in Media Player Pro player
+          local validN, validU, validM, targetIdx = {}, {}, {}, 1
+          for k = 1, #surahs do
+            if playUrls[k] and playUrls[k] ~= "" then
+              table.insert(validN, playNames[k])
+              table.insert(validU, playUrls[k])
+              table.insert(validM, { allowShare = (surahs[k].allowShare ~= false), allowDownload = (surahs[k].allowDownload ~= false) })
+              if k == idx then targetIdx = #validU end
+            end
+          end
+          _vpOpenBuiltInAudioPlayer(validU, validN, targetIdx, "My Quran", validM)
+        else
+          local expected = tostring(chosen.filename or chosen.name or "audio.mp3")
+          AlertDialog.Builder(activity)
+            .setTitle("Audio File Not Found on Phone")
+            .setMessage("To play \"" .. tostring(chosen.name) .. "\", place this MP3 file in /sdcard/VoicePulse/Quran/ or /sdcard/Download/:\n\n" .. expected .. "\n\nOr tap Pick File below to select it now.")
+            .setPositiveButton("Pick File Now", function()
+              _vpPickQuranAudio(function(realPath, fn)
+                local sp = activity.getSharedPreferences("VisionProMyQuran", Context.MODE_PRIVATE)
+                local ok, t = pcall(cjson.decode, sp.getString("user_surahs_json", "[]"))
+                if not ok or type(t) ~= "table" then t = {} end
+                table.insert(t, 1, { id = "quran_u_" .. os.time(), name = tostring(chosen.name or fn), url = realPath, filename = realPath:match("([^/]+)$") or fn, date = os.date("%Y-%m-%d") })
+                sp.edit().putString("user_surahs_json", cjson.encode(t)).commit()
+                Toast.makeText(activity, "Surah added to My Quran!", 0).show()
+                showMyQuranFolder()
+              end, "Quran")
+            end)
+            .setNegativeButton("Close", nil)
+            .show()
+        end
+      elseif idx == #surahs + 1 then
+        _vpPickQuranAudio(function(realPath, fn)
+          local uiQ = {}
+          local layQ = {
+            LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+            { TextView, text="Surah Name:" },
+            { EditText, id="edNm", hint="Surah name", layout_width="fill", singleLine=true },
+            { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+            { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+          }
+          local vQ = loadlayout(layQ, uiQ)
+          uiQ.edNm.setText(fn)
+          AlertDialog.Builder(activity)
+            .setTitle("Save Surah to My Quran")
+            .setView(vQ)
+            .setPositiveButton("Save", function()
+              local nm = tostring(uiQ.edNm.getText() or fn):gsub("^%s+", ""):gsub("%s+$", "")
+              if nm == "" then nm = fn end
+              local sp = activity.getSharedPreferences("VisionProMyQuran", Context.MODE_PRIVATE)
+              local ok, t = pcall(cjson.decode, sp.getString("user_surahs_json", "[]"))
+              if not ok or type(t) ~= "table" then t = {} end
+              table.insert(t, 1, { id = "quran_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = realPath, filename = realPath:match("([^/]+)$") or fn, allowShare = uiQ.cbSh.isChecked(), allowDownload = uiQ.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+              sp.edit().putString("user_surahs_json", cjson.encode(t)).commit()
+              pcall(function() _vpNotifyWithBell("New Quran Upload", nm, "New Surah added to My Quran: " .. nm) end)
+              Toast.makeText(activity, "Added to My Quran!", 0).show()
+              showMyQuranFolder()
+            end)
+            .setNegativeButton("Cancel", nil)
+            .show()
+        end)
+      else
+        local ui = {}
+        local lay = {
+          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          { EditText, id="edName", hint="Surah name (e.g. Surah Al-Kahf)", layout_width="fill", singleLine=true, marginBottom="6dp" },
+          { EditText, id="edUrl", hint="Direct MP3 Audio URL (https://...)", layout_width="fill", singleLine=true },
+          { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+          { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+        }
+        AlertDialog.Builder(activity)
+          .setTitle("Add Surah by Link")
+          .setView(loadlayout(lay, ui))
+          .setPositiveButton("Save", function()
+            local nm = tostring(ui.edName.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ur = tostring(ui.edUrl.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if nm == "" or ur == "" then Toast.makeText(activity, "Name and link required.", 0).show() return end
+            if not ur:match("^https?://") then ur = "https://" .. ur end
+            local sp = activity.getSharedPreferences("VisionProMyQuran", Context.MODE_PRIVATE)
+            local ok, t = pcall(cjson.decode, sp.getString("user_surahs_json", "[]"))
+            if not ok or type(t) ~= "table" then t = {} end
+            table.insert(t, 1, { id = "quran_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = ur, filename = "", allowShare = ui.cbSh.isChecked(), allowDownload = ui.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+            sp.edit().putString("user_surahs_json", cjson.encode(t)).commit()
+            pcall(function() _vpNotifyWithBell("New Quran Upload", nm, "New Surah added to My Quran: " .. nm) end)
+            Toast.makeText(activity, "Published live in My Quran!", 0).show()
+            showMyQuranFolder()
+          end)
+          .setNegativeButton("Cancel", nil)
+          .show()
+      end
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+
+-- AUDIO STORIES FOLDER (Preloaded with Hikayat-e-Rumi, User & Developer can add)
+VP_DEFAULT_AUDIO_STORIES = {
+  {
+    id = "story_def_rumi",
+    name = "Hikayat-e-Rumi (Maulana Jalaluddin Rumi) - Read by Rahil Arshad Mughal",
+    narrator = "Rahil Arshad Mughal (Edited by Talib-ul-Hashmi)",
+    about = "Hikayat-e-Rumi - Urdu audio stories compiled by Talib-ul-Hashmi",
+    filename = "حکایات_رومی_از_طالب_ہاشمی_راحیل_ارشد (1).mp3",
+    keywords = { "رومی", "حکایات", "rumi", "hikayat", "راحیل", "ہاشمی" },
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  }
+}
+
+function _vpLoadAllAudioStories()
+  local all = {}
+  local seen = {}
+  local sp = activity.getSharedPreferences("VisionProAudioStories", Context.MODE_PRIVATE)
+  local function addList(rawJson, src)
+    local ok, t = pcall(cjson.decode, rawJson or "[]")
+    if ok and type(t) == "table" then
+      for _, it in ipairs(t) do
+        if type(it) == "table" then
+          local id = tostring(it.id or it.name or it.url or "")
+          if id ~= "" and not seen[id] then
+            seen[id] = true
+            local copy = {}
+            for k, v in pairs(it) do copy[k] = v end
+            copy._source = src
+            table.insert(all, copy)
+          end
+        end
+      end
+    end
+  end
+  addList(sp.getString("approved_stories_json", "[]"), "admin")
+  addList(sp.getString("user_stories_json", "[]"), "user")
+  for _, it in ipairs(VP_DEFAULT_AUDIO_STORIES) do
+    if not seen[it.id] then
+      seen[it.id] = true
+      local copy = {}
+      for k, v in pairs(it) do copy[k] = v end
+      copy._source = "default"
+      table.insert(all, copy)
+    end
+  end
+  return all
+end
+
+function showAudioStoriesFolder()
+  local stories = _vpLoadAllAudioStories()
+  local labels, playNames, playUrls = {}, {}, {}
+  for _, s in ipairs(stories) do
+    local resolved = _vpResolveQuranPath(s)
+    local nm = tostring(s.name or s.title or s.filename or "Audio Story")
+    local status = resolved and "" or " (Copy MP3 to phone)"
+    if s._source == "admin" then status = status .. " [Official]" end
+    table.insert(labels, nm .. status)
+    table.insert(playNames, nm)
+    table.insert(playUrls, resolved or "")
+  end
+  table.insert(labels, "Add Audio Story (Pick Audio File from Phone)")
+  table.insert(labels, "Add Audio Story (Paste Direct Audio Link)")
+  table.insert(labels, "Request Story to Developer")
+
+  AlertDialog.Builder(activity)
+    .setTitle("Audio Stories (" .. tostring(#stories) .. " Stories)")
+    .setItems(String(labels), function(d, w)
+      local idx = w + 1
+      if idx <= #stories then
+        local rUrl = playUrls[idx]
+        if rUrl and rUrl ~= "" then
+          local validN, validU, validM, targetIdx = {}, {}, {}, 1
+          for k = 1, #stories do
+            if playUrls[k] and playUrls[k] ~= "" then
+              table.insert(validN, playNames[k])
+              table.insert(validU, playUrls[k])
+              table.insert(validM, { allowShare = (stories[k].allowShare ~= false), allowDownload = (stories[k].allowDownload ~= false) })
+              if k == idx then targetIdx = #validU end
+            end
+          end
+          _vpOpenBuiltInAudioPlayer(validU, validN, targetIdx, "Audio Stories", validM)
+        else
+          local chosen = stories[idx]
+          local expected = tostring(chosen.filename or chosen.name or "story.mp3")
+          AlertDialog.Builder(activity)
+            .setTitle("Audio File Not Found on Phone")
+            .setMessage("To play \"" .. tostring(chosen.name) .. "\", place this MP3 file in /sdcard/VoicePulse/Stories/ or /sdcard/Download/:\n\n" .. expected .. "\n\nOr tap Pick File below to select it now.")
+            .setPositiveButton("Pick File Now", function()
+              _vpPickQuranAudio(function(realPath, fn)
+                local sp = activity.getSharedPreferences("VisionProAudioStories", Context.MODE_PRIVATE)
+                local ok, t = pcall(cjson.decode, sp.getString("user_stories_json", "[]"))
+                if not ok or type(t) ~= "table" then t = {} end
+                table.insert(t, 1, { id = "story_u_" .. os.time(), name = tostring(chosen.name or fn), url = realPath, filename = realPath:match("([^/]+)$") or fn, allowShare = true, allowDownload = true, date = os.date("%Y-%m-%d") })
+                sp.edit().putString("user_stories_json", cjson.encode(t)).commit()
+                Toast.makeText(activity, "Added to Audio Stories!", 0).show()
+                showAudioStoriesFolder()
+              end, "Stories")
+            end)
+            .setNegativeButton("Close", nil)
+            .show()
+        end
+      elseif idx == #stories + 1 then
+        _vpPickQuranAudio(function(realPath, fn)
+          local ui = {}
+          local lay = {
+            LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+            { TextView, text="Audio Story Title:" },
+            { EditText, id="edNm", hint="e.g. Story of Prophet Yusuf / Moral Story", layout_width="fill", singleLine=true },
+            { TextView, text="Format and Details (Optional):", paddingTop="6dp" },
+            { EditText, id="edAb", hint="Format: MP3 / M4A, Narrator name, short summary", layout_width="fill" },
+            { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+            { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+          }
+          local v = loadlayout(lay, ui)
+          ui.edNm.setText(fn)
+          AlertDialog.Builder(activity)
+            .setTitle("Save Audio Story")
+            .setView(v)
+            .setPositiveButton("Save", function()
+              local nm = tostring(ui.edNm.getText() or fn):gsub("^%s+", ""):gsub("%s+$", "")
+              local ab = tostring(ui.edAb.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+              if nm == "" then nm = fn end
+              local sp = activity.getSharedPreferences("VisionProAudioStories", Context.MODE_PRIVATE)
+              local ok, t = pcall(cjson.decode, sp.getString("user_stories_json", "[]"))
+              if not ok or type(t) ~= "table" then t = {} end
+              table.insert(t, 1, { id = "story_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = realPath, filename = realPath:match("([^/]+)$") or fn, about = ab, allowShare = ui.cbSh.isChecked(), allowDownload = ui.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+              sp.edit().putString("user_stories_json", cjson.encode(t)).commit()
+              pcall(function() _vpNotifyWithBell("New Audio Story", nm, "New story published in Audio Stories: " .. nm) end)
+              Toast.makeText(activity, "Published live in Audio Stories!", 0).show()
+              showAudioStoriesFolder()
+            end)
+            .setNegativeButton("Cancel", nil)
+            .show()
+        end)
+      elseif idx == #stories + 2 then
+        local ui = {}
+        local lay = {
+          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          { TextView, text="Audio Story Title:" },
+          { EditText, id="edName", hint="e.g. Moral Story in Urdu", layout_width="fill", singleLine=true },
+          { TextView, text="Direct Audio Link (MP3 / M4A):", paddingTop="6dp" },
+          { EditText, id="edUrl", hint="Paste direct audio link (https://...)", layout_width="fill", singleLine=true },
+          { TextView, text="Format and Story Details:", paddingTop="6dp" },
+          { EditText, id="edAbout", hint="Format: MP3 / M4A, Narrator name, short summary", layout_width="fill" },
+          { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+          { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+        }
+        AlertDialog.Builder(activity)
+          .setTitle("Add Audio Story by Link")
+          .setView(loadlayout(lay, ui))
+          .setPositiveButton("Save", function()
+            local nm = tostring(ui.edName.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ur = tostring(ui.edUrl.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ab = tostring(ui.edAbout.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if nm == "" or ur == "" then Toast.makeText(activity, "Title and audio link required.", 0).show() return end
+            if not ur:match("^https?://") then ur = "https://" .. ur end
+            local sp = activity.getSharedPreferences("VisionProAudioStories", Context.MODE_PRIVATE)
+            local ok, t = pcall(cjson.decode, sp.getString("user_stories_json", "[]"))
+            if not ok or type(t) ~= "table" then t = {} end
+            table.insert(t, 1, { id = "story_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = ur, filename = "", about = ab, allowShare = ui.cbSh.isChecked(), allowDownload = ui.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+            sp.edit().putString("user_stories_json", cjson.encode(t)).commit()
+            pcall(function() _vpNotifyWithBell("New Audio Story", nm, "New story published in Audio Stories: " .. nm) end)
+            Toast.makeText(activity, "Published live in Audio Stories!", 0).show()
+            showAudioStoriesFolder()
+          end)
+          .setNegativeButton("Cancel", nil)
+          .show()
+      else
+        showSubmitRequestDialog("Audio Stories")
+      end
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+
+-- AUDIO BRAILLE RECORDINGS FOLDER (Preloaded with 5 Braille MP3 files)
+VP_DEFAULT_BRAILLE_RECORDINGS = {
+  {
+    id = "braille_def_urdu_chart",
+    name = "Urdu Braille Contraction Chart",
+    author = "Urdu Braille Recording",
+    filename = "urdu braille chart.mp3",
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "braille_def_eng_1",
+    name = "English Braille Contraction Chart Part 1 (by Suleman Ahmed)",
+    author = "Suleman Ahmed",
+    filename = "english braille part 1.mp3",
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "braille_def_eng_2",
+    name = "English Braille Contraction Chart Part 2 (by Suleman Ahmed)",
+    author = "Suleman Ahmed",
+    filename = "english braille part 2.mp3",
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "braille_def_eng_3",
+    name = "English Braille Contraction Chart Part 3 (by Suleman Ahmed)",
+    author = "Suleman Ahmed",
+    filename = "english braille part 3.mp3",
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  },
+  {
+    id = "braille_def_eng_4",
+    name = "English Braille Contraction Chart Part 4 (by Suleman Ahmed)",
+    author = "Suleman Ahmed",
+    filename = "english braille part 4.mp3",
+    url = "",
+    allowShare = true,
+    allowDownload = true
+  }
+}
+
+function _vpLoadAllBrailleRecordings()
+  local all = {}
+  local seen = {}
+  local sp = activity.getSharedPreferences("VisionProBrailleAudio", Context.MODE_PRIVATE)
+  local function addList(rawJson, src)
+    local ok, t = pcall(cjson.decode, rawJson or "[]")
+    if ok and type(t) == "table" then
+      for _, it in ipairs(t) do
+        if type(it) == "table" then
+          local id = tostring(it.id or it.name or it.url or "")
+          if id ~= "" and not seen[id] then
+            seen[id] = true
+            local copy = {}
+            for k, v in pairs(it) do copy[k] = v end
+            copy._source = src
+            table.insert(all, copy)
+          end
+        end
+      end
+    end
+  end
+  addList(sp.getString("approved_braille_json", "[]"), "admin")
+  addList(sp.getString("user_braille_json", "[]"), "user")
+  for _, it in ipairs(VP_DEFAULT_BRAILLE_RECORDINGS) do
+    if not seen[it.id] then
+      seen[it.id] = true
+      local copy = {}
+      for k, v in pairs(it) do copy[k] = v end
+      copy._source = "default"
+      table.insert(all, copy)
+    end
+  end
+  return all
+end
+
+function showAudioBrailleFolder()
+  local recs = _vpLoadAllBrailleRecordings()
+  local labels, playNames, playUrls = {}, {}, {}
+  for _, r in ipairs(recs) do
+    local resolved = _vpResolveQuranPath(r)
+    local nm = tostring(r.name or r.title or r.filename or "Braille Recording")
+    local status = resolved and "" or " (Copy MP3 to phone)"
+    if r._source == "admin" then status = status .. " [Official]" end
+    table.insert(labels, nm .. status)
+    table.insert(playNames, nm)
+    table.insert(playUrls, resolved or "")
+  end
+  table.insert(labels, "Add Braille Recording (Pick Audio File from Phone)")
+  table.insert(labels, "Add Braille Recording (Paste Direct Audio Link)")
+
+  AlertDialog.Builder(activity)
+    .setTitle("Audio Braille Recordings (" .. tostring(#recs) .. " Files)")
+    .setItems(String(labels), function(d, w)
+      local idx = w + 1
+      if idx <= #recs then
+        local chosen = recs[idx]
+        local rUrl = playUrls[idx]
+        if rUrl and rUrl ~= "" then
+          local validN, validU, validM, targetIdx = {}, {}, {}, 1
+          for k = 1, #recs do
+            if playUrls[k] and playUrls[k] ~= "" then
+              table.insert(validN, playNames[k])
+              table.insert(validU, playUrls[k])
+              table.insert(validM, { allowShare = (recs[k].allowShare ~= false), allowDownload = (recs[k].allowDownload ~= false) })
+              if k == idx then targetIdx = #validU end
+            end
+          end
+          _vpOpenBuiltInAudioPlayer(validU, validN, targetIdx, "Audio Braille Recordings", validM)
+        else
+          local expected = tostring(chosen.filename or chosen.name or "braille.mp3")
+          AlertDialog.Builder(activity)
+            .setTitle("Audio File Not Found on Phone")
+            .setMessage("To play \"" .. tostring(chosen.name) .. "\", place this MP3 file in /sdcard/VoicePulse/Braille/ or /sdcard/Download/:\n\n" .. expected .. "\n\nOr tap Pick File below to select it now.")
+            .setPositiveButton("Pick File Now", function()
+              _vpPickQuranAudio(function(realPath, fn)
+                local sp = activity.getSharedPreferences("VisionProBrailleAudio", Context.MODE_PRIVATE)
+                local ok, t = pcall(cjson.decode, sp.getString("user_braille_json", "[]"))
+                if not ok or type(t) ~= "table" then t = {} end
+                table.insert(t, 1, { id = "braille_u_" .. os.time(), name = tostring(chosen.name or fn), url = realPath, filename = realPath:match("([^/]+)$") or fn, allowShare = true, allowDownload = true, date = os.date("%Y-%m-%d") })
+                sp.edit().putString("user_braille_json", cjson.encode(t)).commit()
+                Toast.makeText(activity, "Added to Audio Braille Recordings!", 0).show()
+                showAudioBrailleFolder()
+              end, "Braille")
+            end)
+            .setNegativeButton("Close", nil)
+            .show()
+        end
+      elseif idx == #recs + 1 then
+        _vpPickQuranAudio(function(realPath, fn)
+          local ui = {}
+          local lay = {
+            LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+            { TextView, text="Braille Recording Title:" },
+            { EditText, id="edNm", hint="e.g. English Braille Contractions", layout_width="fill", singleLine=true },
+            { TextView, text="Format and Details (Optional):", paddingTop="6dp" },
+            { EditText, id="edAb", hint="Format: MP3 / M4A, Reader name, language", layout_width="fill" },
+            { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+            { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+          }
+          local v = loadlayout(lay, ui)
+          ui.edNm.setText(fn)
+          AlertDialog.Builder(activity)
+            .setTitle("Save Braille Recording")
+            .setView(v)
+            .setPositiveButton("Save", function()
+              local nm = tostring(ui.edNm.getText() or fn):gsub("^%s+", ""):gsub("%s+$", "")
+              local ab = tostring(ui.edAb.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+              if nm == "" then nm = fn end
+              local sp = activity.getSharedPreferences("VisionProBrailleAudio", Context.MODE_PRIVATE)
+              local ok, t = pcall(cjson.decode, sp.getString("user_braille_json", "[]"))
+              if not ok or type(t) ~= "table" then t = {} end
+              table.insert(t, 1, { id = "braille_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = realPath, filename = realPath:match("([^/]+)$") or fn, about = ab, allowShare = ui.cbSh.isChecked(), allowDownload = ui.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+              sp.edit().putString("user_braille_json", cjson.encode(t)).commit()
+              pcall(function() _vpNotifyWithBell("New Braille Recording", nm, "New recording published in Audio Braille Recordings: " .. nm) end)
+              Toast.makeText(activity, "Published live in Audio Braille Recordings!", 0).show()
+              showAudioBrailleFolder()
+            end)
+            .setNegativeButton("Cancel", nil)
+            .show()
+        end)
+      else
+        local ui = {}
+        local lay = {
+          LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          { TextView, text="Braille Recording Title:" },
+          { EditText, id="edName", hint="e.g. Urdu Braille Chart", layout_width="fill", singleLine=true },
+          { TextView, text="Direct Audio Link (MP3 / M4A):", paddingTop="6dp" },
+          { EditText, id="edUrl", hint="Paste direct audio link (https://...)", layout_width="fill", singleLine=true },
+          { TextView, text="Format and Details:", paddingTop="6dp" },
+          { EditText, id="edAbout", hint="Format: MP3 / M4A, Reader name, language", layout_width="fill" },
+          { CheckBox, id="cbSh", text="Allow Sharing (Share button)", checked=true, layout_width="fill", paddingTop="6dp" },
+          { CheckBox, id="cbDl", text="Allow Download (Download button)", checked=true, layout_width="fill" }
+        }
+        AlertDialog.Builder(activity)
+          .setTitle("Add Braille Recording by Link")
+          .setView(loadlayout(lay, ui))
+          .setPositiveButton("Save", function()
+            local nm = tostring(ui.edName.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ur = tostring(ui.edUrl.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local ab = tostring(ui.edAbout.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if nm == "" or ur == "" then Toast.makeText(activity, "Title and audio link required.", 0).show() return end
+            if not ur:match("^https?://") then ur = "https://" .. ur end
+            local sp = activity.getSharedPreferences("VisionProBrailleAudio", Context.MODE_PRIVATE)
+            local ok, t = pcall(cjson.decode, sp.getString("user_braille_json", "[]"))
+            if not ok or type(t) ~= "table" then t = {} end
+            table.insert(t, 1, { id = "braille_u_" .. os.time() .. "_" .. math.random(10,99), name = nm, url = ur, filename = "", about = ab, allowShare = ui.cbSh.isChecked(), allowDownload = ui.cbDl.isChecked(), date = os.date("%Y-%m-%d") })
+            sp.edit().putString("user_braille_json", cjson.encode(t)).commit()
+            pcall(function() _vpNotifyWithBell("New Braille Recording", nm, "New recording published in Audio Braille Recordings: " .. nm) end)
+            Toast.makeText(activity, "Published live in Audio Braille Recordings!", 0).show()
+            showAudioBrailleFolder()
+          end)
+          .setNegativeButton("Cancel", nil)
+          .show()
+      end
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+
+-- AI NEWS FOLDER (Developer & User can publish AI News with YouTube & News links)
+function _vpLoadAllAINews()
+  local sp = activity.getSharedPreferences("VisionProAINews", Context.MODE_PRIVATE)
+  local ok, t = pcall(cjson.decode, sp.getString("news_json", "[]"))
+  if ok and type(t) == "table" then return t end
+  return {}
+end
+
+local function _vpSafeOpenExternalLink(rawUrl)
+  local u = tostring(rawUrl or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if u == "" then
+    Toast.makeText(activity, "No link provided.", 0).show()
+    return
+  end
+  if not u:match("^https?://") then u = "https://" .. u end
+  local ok = pcall(function()
+    local intent = Intent(Intent.ACTION_VIEW, Uri.parse(u))
+    activity.startActivity(intent)
+  end)
+  if not ok then
+    Toast.makeText(activity, "Could not open link: " .. u, 1).show()
+  end
+end
+
+local function _vpOpenAddAINewsDialog(onSaved)
+  local ui = {}
+  local lay = {
+    ScrollView, layout_width="fill", layout_height="wrap_content",
+    { LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+      { TextView, text="AI News Headline:", textSize="12sp", textColor="#222222" },
+      { EditText, id="edTitle", hint="Write AI news headline", layout_width="fill", singleLine=true },
+      { TextView, text="News Details:", textSize="12sp", textColor="#222222", paddingTop="6dp" },
+      { EditText, id="edBody", hint="Write full AI news update and details", layout_width="fill", minLines=3 },
+      { TextView, text="News / Website Link (Optional):", textSize="12sp", textColor="#222222", paddingTop="6dp" },
+      { EditText, id="edLink", hint="https://... (optional)", layout_width="fill", singleLine=true },
+      { TextView, text="YouTube Channel or Video Link (Optional):", textSize="12sp", textColor="#222222", paddingTop="6dp" },
+      { EditText, id="edYt", hint="https://youtube.com/... or https://youtu.be/...", layout_width="fill", singleLine=true },
+      { TextView, text="Author / Channel Name (Optional):", textSize="12sp", textColor="#222222", paddingTop="6dp" },
+      { EditText, id="edAuthor", hint="Your name or channel name", layout_width="fill", singleLine=true }
+    }
+  }
+  AlertDialog.Builder(activity)
+    .setTitle("Add AI News")
+    .setView(loadlayout(lay, ui))
+    .setPositiveButton("Publish News", function()
+      local tt = tostring(ui.edTitle.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      local bd = tostring(ui.edBody.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      local lk = tostring(ui.edLink.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      local yt = tostring(ui.edYt.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      local au = tostring(ui.edAuthor.getText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      if tt == "" or bd == "" then
+        Toast.makeText(activity, "Please enter Headline and News Details.", 1).show()
+        return
+      end
+      if lk ~= "" and not lk:match("^https?://") then lk = "https://" .. lk end
+      if yt ~= "" and not yt:match("^https?://") then yt = "https://" .. yt end
+      local sp = activity.getSharedPreferences("VisionProAINews", Context.MODE_PRIVATE)
+      local ok, t = pcall(cjson.decode, sp.getString("news_json", "[]"))
+      if not ok or type(t) ~= "table" then t = {} end
+      table.insert(t, 1, {
+        id = "ainews_" .. os.time() .. "_" .. math.random(100, 999),
+        title = tt,
+        body = bd,
+        text = bd,
+        link = lk,
+        youtubeUrl = yt,
+        author = (au ~= "" and au or "VoicePulse Member"),
+        date = os.date("%Y-%m-%d %H:%M"),
+        ts = os.time(),
+        _source = "user"
+      })
+      sp.edit().putString("news_json", cjson.encode(t)).commit()
+      pcall(function() _vpNotifyWithBell("New AI News", tt, "New AI News published: " .. tt) end)
+      Toast.makeText(activity, "AI News published live!", 0).show()
+      if onSaved then onSaved() end
+    end)
+    .setNegativeButton("Cancel", nil)
+    .show()
+end
+
+function showAINewsFolder()
+  local items = _vpLoadAllAINews()
+  local labels = { "Add AI News (Publish with YouTube / Link)" }
+  for _, it in ipairs(items) do
+    local tag = (it._source == "admin") and "[Official] " or ""
+    local nm = tostring(it.title or "AI News")
+    local dt = tostring(it.date or "")
+    if dt ~= "" then nm = nm .. " (" .. dt .. ")" end
+    table.insert(labels, tag .. nm)
+  end
+  if #items == 0 then
+    table.insert(labels, "No AI News yet — tap Add AI News above to post first update")
+  end
+
+  AlertDialog.Builder(activity)
+    .setTitle("AI News (" .. tostring(#items) .. " Updates)")
+    .setItems(String(labels), function(d, w)
+      if w == 0 then
+        _vpOpenAddAINewsDialog(function() showAINewsFolder() end)
+        return
+      end
+      local idx = w
+      local it = items[idx]
+      if not it then return end
+      local title = tostring(it.title or "AI News")
+      local body = tostring(it.body or it.text or "")
+      local author = tostring(it.author or "VoicePulse")
+      local date = tostring(it.date or "")
+      local lk = tostring(it.link or "")
+      local yt = tostring(it.youtubeUrl or "")
+      if yt == "" and lk ~= "" and (lk:lower():find("youtube.com", 1, true) or lk:lower():find("youtu.be", 1, true)) then
+        yt = lk
+      end
+
+      local ui = {}
+      local lay = {
+        ScrollView, layout_width="fill", layout_height="wrap_content",
+        { LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+          { TextView, text=title, textSize="17sp", textColor="#111111", typeface=Typeface.DEFAULT_BOLD },
+          { TextView, text="By: " .. author .. (date ~= "" and ("  |  " .. date) or ""), textSize="12sp", textColor="#5E35B1", paddingTop="4dp" },
+          { TextView, text=body, textSize="15sp", textColor="#222222", paddingTop="10dp", paddingBottom="10dp" },
+          { Button, id="btListen", text="Listen (TTS)", layout_width="fill", marginBottom="4dp" },
+          { Button, id="btOpenLink", text="Open Link", layout_width="fill", visibility=(lk ~= "" and 0 or 8), marginBottom="4dp" },
+          { Button, id="btOpenYt", text="Open YouTube Link", layout_width="fill", visibility=(yt ~= "" and 0 or 8), marginBottom="4dp" },
+          { Button, id="btShare", text="Share AI News", layout_width="fill" }
+        }
+      }
+      local v = loadlayout(lay, ui)
+      ui.btListen.onClick = function()
+        pcall(function() speak(title .. ". " .. body) end)
+      end
+      ui.btOpenLink.onClick = function()
+        _vpSafeOpenExternalLink(lk)
+      end
+      ui.btOpenYt.onClick = function()
+        _vpSafeOpenExternalLink(yt)
+      end
+      ui.btShare.onClick = function()
+        local shareTxt = "AI News: " .. title .. "\n\n" .. body
+        if lk ~= "" then shareTxt = shareTxt .. "\n\nLink: " .. lk end
+        if yt ~= "" and yt ~= lk then shareTxt = shareTxt .. "\nYouTube: " .. yt end
+        pcall(function()
+          local si = Intent(Intent.ACTION_SEND)
+          si.setType("text/plain")
+          si.putExtra(Intent.EXTRA_SUBJECT, title)
+          si.putExtra(Intent.EXTRA_TEXT, shareTxt)
+          activity.startActivity(Intent.createChooser(si, "Share AI News"))
+        end)
+      end
+
+      AlertDialog.Builder(activity)
+        .setTitle("AI News")
+        .setView(v)
+        .setPositiveButton("Close", nil)
+        .show()
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+-- NOTIFICATIONS CENTER WITH UNREAD COUNT
+function _vpLoadNotifications()
+  local sp = activity.getSharedPreferences("VoicePulseNotifs", Context.MODE_PRIVATE)
+  local ok, t = pcall(cjson.decode, sp.getString("notifs_json", "[]"))
+  if ok and type(t) == "table" then return t end
+  return {}
+end
+
+function _vpSaveNotificationsList(list)
+  local sp = activity.getSharedPreferences("VoicePulseNotifs", Context.MODE_PRIVATE)
+  sp.edit().putString("notifs_json", #list == 0 and "[]" or cjson.encode(list)).commit()
+  if type(_vpRefreshMainTabs) == "function" then pcall(_vpRefreshMainTabs) end
+end
+
+function _vpGetUnreadNotifCount()
+  local list = _vpLoadNotifications()
+  local cnt = 0
+  for _, n in ipairs(list) do
+    if type(n) == "table" and not n.read then cnt = cnt + 1 end
+  end
+  return cnt
+end
+
+function _vpSaveNotification(title, message, customId)
+  local t = tostring(title or "VoicePulse Alert")
+  local m = tostring(message or "")
+  if t == "" and m == "" then return end
+  local list = _vpLoadNotifications()
+  local nid = tostring(customId or ("notif_" .. os.time() .. "_" .. math.random(100,999)))
+  for _, x in ipairs(list) do
+    if x.id == nid or (x.title == t and x.message == m and x.date == os.date("%Y-%m-%d")) then return end
+  end
+  table.insert(list, 1, { id = nid, title = t, message = m, date = os.date("%Y-%m-%d %H:%M"), ts = os.time(), read = false })
+  while #list > 100 do table.remove(list) end
+  _vpSaveNotificationsList(list)
+end
+
+function _vpRefreshMainTabs()
+  pcall(function()
+    local unread = _vpGetUnreadNotifCount()
+    for i, label in ipairs(tabs) do
+      if label == "Notifications" or tostring(label):match("^Notifications %(") then
+        tabs[i] = (unread > 0) and ("Notifications (" .. tostring(unread) .. " Unread)") or "Notifications"
+        break
+      end
+    end
+    if mainList then
+      activity.runOnUiThread(Runnable{
+        run = function()
+          local al = ArrayList()
+          for _, t in ipairs(tabs) do al.add(t) end
+          mainAdapter = ArrayAdapter(activity, 17367043, al)
+          mainList.setAdapter(mainAdapter)
+        end
+      })
+    end
+  end)
+end
+
+function showNotificationsCenter()
+  local list = _vpLoadNotifications()
+  if #list == 0 then
+    AlertDialog.Builder(activity)
+      .setTitle("Notifications")
+      .setMessage("No notifications yet. Developer updates and announcements will appear here.")
+      .setPositiveButton("OK", nil)
+      .show()
+    speak("No notifications yet.")
+    return
+  end
+  local unread = _vpGetUnreadNotifCount()
+  local labels = {}
+  for _, n in ipairs(list) do
+    local tag = n.read and "[Read] " or "[Unread] "
+    table.insert(labels, tag .. tostring(n.title or "Alert") .. " (" .. tostring(n.date or "") .. ")")
+  end
+  AlertDialog.Builder(activity)
+    .setTitle("Notifications (" .. tostring(unread) .. " Unread)")
+    .setItems(String(labels), function(d, w)
+      local n = list[w + 1]
+      if not n then return end
+      if not n.read then
+        n.read = true
+        _vpSaveNotificationsList(list)
+      end
+      local msg = tostring(n.message or "")
+      AlertDialog.Builder(activity)
+        .setTitle(tostring(n.title or "Notification"))
+        .setMessage((msg ~= "" and msg or "No details.") .. "\n\n" .. tostring(n.date or ""))
+        .setPositiveButton("OK", function() showNotificationsCenter() end)
+        .show()
+      speak(tostring(n.title or "") .. ". " .. msg)
+    end)
+    .setPositiveButton("Mark All Read", function()
+      for _, n in ipairs(list) do n.read = true end
+      _vpSaveNotificationsList(list)
+      Toast.makeText(activity, "All notifications marked as read.", 0).show()
+      speak("All notifications marked as read.")
+    end)
+    .setNeutralButton("Clear All", function()
+      _vpSaveNotificationsList({})
+      Toast.makeText(activity, "Notifications cleared.", 0).show()
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+-- APPROVE REQUEST FROM PENDING QUEUE (inside Developer Mode & Owner Panel)
+function _vpApprovePendingRequests()
+  local q = (type(_v72LoadQueue) == "function") and _v72LoadQueue("all_pending_requests_json") or {}
+  if not q or #q == 0 then
+    AlertDialog.Builder(activity)
+      .setTitle("Approve Request")
+      .setMessage("No pending requests in local queue. You can paste a WhatsApp request message directly instead.")
+      .setPositiveButton("Paste Request Message", function()
+        vpPasteBox("Paste User Request", "Next", function(t) vpPublishForm(vpParseRequest(t)) end)
+      end)
+      .setNegativeButton("Close", nil)
+      .show()
+    return
+  end
+  local labels = {}
+  for _, it in ipairs(q) do
+    table.insert(labels, "[" .. tostring(it.category or "Request") .. "] " .. tostring(it.title or it.name or "Untitled"))
+  end
+  AlertDialog.Builder(activity)
+    .setTitle("Pending Requests (" .. tostring(#q) .. ") - Tap to Approve")
+    .setItems(String(labels), function(d, w)
+      local it = q[w + 1]
+      if not it then return end
+      local pre = {
+        section = tostring(it.category or "Community Post"),
+        title = tostring(it.title or it.name or ""),
+        link = tostring(it.link or it.url or ""),
+        about = tostring(it.about or it.desc or it.details or ""),
+        by = tostring(it.by or it.author or "")
+      }
+      table.remove(q, w + 1)
+      if type(_v72SaveQueue) == "function" then _v72SaveQueue("all_pending_requests_json", q) end
+      vpPublishForm(pre)
+    end)
+    .setNeutralButton("Paste Message", function()
+      vpPasteBox("Paste User Request", "Next", function(t) vpPublishForm(vpParseRequest(t)) end)
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+-- ADMIN DELETE ANY USER POST / AUDIO / VIDEO / LINK / NOTIFICATION
+function _vpDeleteAnyContentDialog()
+  local sources = {
+    { label = "Community Posts", pref = "VisionProCommunityCorner", key = "posts_json", nameField = "title" },
+    { label = "AI News", pref = "VisionProAINews", key = "news_json", nameField = "title" },
+    { label = "Audio Braille Recordings (Official)", pref = "VisionProBrailleAudio", key = "approved_braille_json", nameField = "name" },
+    { label = "Audio Braille Recordings (User Added)", pref = "VisionProBrailleAudio", key = "user_braille_json", nameField = "name" },
+    { label = "Social Hub (Groups & Channels)", pref = "VisionProSocialHub", key = "links_json", nameField = "title" },
+    { label = "Blind Institutes & Courses", pref = "VisionProInstitutes", key = "institutes_json", nameField = "institute" },
+    { label = "Helpful Contacts", pref = "VisionProHelpfulPrefs", key = "approved_helpful_contacts", nameField = "name" },
+    { label = "Radio Channels", pref = "FAV_PREFS", key = "custom_radio_channels_json", nameField = "name" },
+    { label = "Live TV Channels", pref = "VisionProLiveTVPrefs", key = "approved_tv_json", nameField = "name" },
+    { label = "Notifications", pref = "VoicePulseNotifs", key = "notifs_json", nameField = "title" },
+    { label = "Approved Items (All)", pref = "VisionProAdminPrefs", key = "all_approved_items_json", nameField = "title" }
+  }
+  local sLabels = {}
+  for _, s in ipairs(sources) do table.insert(sLabels, s.label) end
+  AlertDialog.Builder(activity)
+    .setTitle("Delete Any Content - Choose Folder")
+    .setItems(String(sLabels), function(d, w)
+      local src = sources[w + 1]
+      local sp = activity.getSharedPreferences(src.pref, Context.MODE_PRIVATE)
+      local ok, items = pcall(cjson.decode, sp.getString(src.key, "[]"))
+      if not ok or type(items) ~= "table" or #items == 0 then
+        Toast.makeText(activity, "Nothing found in " .. src.label .. ".", 0).show()
+        return
+      end
+      local itemLabels = {}
+      for _, it in ipairs(items) do
+        local nm = tostring(it[src.nameField] or it.title or it.name or it.text or it.url or "Item")
+        if #nm > 60 then nm = nm:sub(1, 57) .. "..." end
+        table.insert(itemLabels, nm)
+      end
+      AlertDialog.Builder(activity)
+        .setTitle(src.label .. " (" .. tostring(#items) .. ") - Tap to Delete")
+        .setItems(String(itemLabels), function(d2, idx)
+          local target = items[idx + 1]
+          if not target then return end
+          AlertDialog.Builder(activity)
+            .setTitle("Confirm Delete")
+            .setMessage("Delete \"" .. tostring(itemLabels[idx + 1]) .. "\"?")
+            .setPositiveButton("Delete", function()
+              local delId = target.id
+              table.remove(items, idx + 1)
+              sp.edit().putString(src.key, #items == 0 and "[]" or cjson.encode(items)).commit()
+              if delId and tostring(delId):match("^pub_") then
+                local ps = activity.getSharedPreferences("VoicePulsePubStore", Context.MODE_PRIVATE)
+                local okD, dels = pcall(cjson.decode, ps.getString("deleted_json", "[]"))
+                if not okD or type(dels) ~= "table" then dels = {} end
+                table.insert(dels, delId)
+                ps.edit().putString("deleted_json", cjson.encode(dels)).commit()
+                local okI, pItems = pcall(cjson.decode, ps.getString("items_json", "[]"))
+                if okI and type(pItems) == "table" then
+                  local keep = {}
+                  for _, pi in ipairs(pItems) do if pi.id ~= delId then table.insert(keep, pi) end end
+                  ps.edit().putString("items_json", #keep == 0 and "[]" or cjson.encode(keep)).commit()
+                end
+              end
+              if type(_vpRefreshMainTabs) == "function" then pcall(_vpRefreshMainTabs) end
+              Toast.makeText(activity, "Deleted.", 0).show()
+              speak("Item deleted.")
+            end)
+            .setNegativeButton("Cancel", nil)
+            .show()
+        end)
+        .setNegativeButton("Close", nil)
+        .show()
+    end)
+    .setNegativeButton("Close", nil)
+    .show()
+end
+
+-- APP USAGE STATS (LOCAL DEVICE + OPTIONAL ONLINE SERVER HOOK)
+function _vpTrackAppOpen()
+  pcall(function()
+    local sp = activity.getSharedPreferences("VoicePulseUsageStats", Context.MODE_PRIVATE)
+    local opens = (tonumber(sp.getInt("total_opens", 0)) or 0) + 1
+    local firstDate = tostring(sp.getString("first_open_date", "") or "")
+    local today = os.date("%Y-%m-%d %H:%M")
+    if firstDate == "" then firstDate = today end
+    sp.edit()
+      .putInt("total_opens", opens)
+      .putString("first_open_date", firstDate)
+      .putString("last_open_date", today)
+      .commit()
+    if VP_STATS_URL ~= "" then
+      Http.get(VP_STATS_URL .. "?event=open&v=" .. tostring(APP_VERSION), function() end)
+    end
+  end)
+end
+
+function _vpShowUsageStats()
+  local sp = activity.getSharedPreferences("VoicePulseUsageStats", Context.MODE_PRIVATE)
+  local opens = tonumber(sp.getInt("total_opens", 0)) or 0
+  local firstDate = tostring(sp.getString("first_open_date", "N/A") or "N/A")
+  local lastDate = tostring(sp.getString("last_open_date", "N/A") or "N/A")
+  local qCount = #_vpLoadAllQuranSurahs()
+  local nCount = #_vpLoadNotifications()
+  local uCount = _vpGetUnreadNotifCount()
+  local msg = "This Device Usage Stats:\n"
+    .. "- Total App Opens: " .. tostring(opens) .. "\n"
+    .. "- First Open: " .. firstDate .. "\n"
+    .. "- Last Active: " .. lastDate .. "\n"
+    .. "- My Quran Surahs: " .. tostring(qCount) .. "\n"
+    .. "- Notifications: " .. tostring(nCount) .. " (" .. tostring(uCount) .. " unread)\n\n"
+    .. "Note: Counting total unique users across all phones requires an online backend server (set VP_STATS_URL in code)."
+  AlertDialog.Builder(activity)
+    .setTitle("App Usage Stats")
+    .setMessage(msg)
+    .setPositiveButton("OK", nil)
+    .show()
+  speak("This device has opened the app " .. tostring(opens) .. " times.")
+end
+
+pcall(_vpTrackAppOpen)
+pcall(_vpRefreshMainTabs)
+
 pcall(function() _vpApplyAdminSyncFromFile(false) end)
 pcall(function() vpSyncNow(true) end)
 
