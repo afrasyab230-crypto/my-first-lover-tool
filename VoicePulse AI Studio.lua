@@ -1,6 +1,6 @@
 -- =========================================================================
--- VoicePulse AI Studio (Version 2.1 — Public Beta Build)
--- Fixes & Upgrades in v75.0:
+-- VoicePulse AI Studio (Version 1.1 — Public Beta Build)
+-- Fixes & Upgrades in v1.1 (synced with APP_VERSION = "1.1"):
 --   • Fixed main.lua:1852 syntax error (clean single-file build, zero merge issues)
 --   • Radio-Style Smooth Auto Audio Ducking (Attack -> 1.3s Hold -> Slow Rise to 52%)
 --   • Verified 2026 Gemini & OpenRouter Models + Per-Task Selector (Chat/Script/Video/Image/TTS)
@@ -24883,7 +24883,7 @@ end
 function showHowToUseGuide()
   local guide =
     "VoicePulse AI Studio — Version " .. tostring(APP_VERSION) .. " (How to Use)\n\n" ..
-    "1. Media Player Pro, Add Music to Voice & Voice Recorder (v1.0):\n" ..
+    "1. Media Player Pro, Add Music to Voice & Voice Recorder (v" .. tostring(APP_VERSION) .. "):\n" ..
     "   • Add Music to Voice: Natural studio AudioSource.MIC (48kHz/192kbps, zero robotic sound) with instant 0ms synced background music start when you check Play Background Music.\n" ..
     "   • Smart Auto-Balance & Ducking: Automatically measures voice vs music loudness so both stay balanced, lowering music to 10% when speaking and raising it to 80% during pauses.\n" ..
     "   • Voice Recorder Pro: Live Echo Presets & Quick Sound Effect cues are automatically mixed into your saved recording on Stop. TalkBack Mute/Restore checkbox remembers your original volume safely.\n" ..
@@ -26032,7 +26032,7 @@ end
 
 
 -- =========================================================================
--- v1.2 CREATOR CAPTION & STATUS STUDIO (100% PURE ENGLISH)
+-- v1.1 CREATOR CAPTION & STATUS STUDIO (100% PURE ENGLISH)
 -- Two Modes: Video Mode / Text Mode
 -- Generates: Full Description, Instagram Story, Facebook Post, Facebook Story, WhatsApp Status
 -- Copy / Share / Save
@@ -26468,7 +26468,7 @@ end
 
 
 -- =========================================================================
--- v1.2 ADVANCED PDF READER PRO (MEDIASTORE SCAN + 50+ LANGUAGES + PAGE BREAK)
+-- v1.1 ADVANCED PDF READER PRO (MEDIASTORE SCAN + 50+ LANGUAGES + PAGE BREAK)
 -- • Instant MediaStore PDF scanner (clean, zero third-party names/links)
 -- • ===PAGE_BREAK=== Page-by-Page Navigation + Read PDF from Start
 -- • Fix Grammar + Generate / Continue Audio + Save PDF & Share
@@ -28389,6 +28389,11 @@ function showHelpfulAppsForBlind()
       name = "Gemini (with Guided Vision)",
       about = "2026 میں آیا، کیمرہ کھول کر بات کرو، یہ بتاتا ہے کیمرہ دائیں کرو بائیں کرو، چھوٹا متن پڑھ دیتا ہے۔ الگ ایپ نہیں، Gemini کے اندر ہے۔",
       url = "https://play.google.com/store/search?q=Google%20Gemini&c=apps"
+    },
+    {
+      name = "Gemini Notebook (Google NotebookLM)",
+      about = "گوگل کی آفیشل AI نوٹ بک ایپ: لمبی PDF، ویب سائٹس، YouTube ویڈیوز اور نوٹس اپلوڈ کر کے ان کا خلاصہ، سوال جواب اور آڈیو اوورویو (پوڈکاسٹ) سنیں۔",
+      url = "https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind"
     }
   }
   _showAccessibleDirectory("Helpful Apps for Blind", "#00695C", apps)
