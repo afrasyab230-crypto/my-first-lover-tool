@@ -1,6 +1,6 @@
 -- =========================================================================
--- VoicePulse AI Studio (Version 1.1 — Public Beta Build)
--- Fixes & Upgrades in v1.1 (synced with APP_VERSION = "1.1"):
+-- VoicePulse AI Studio (Version 1.2 — Public Beta Build)
+-- Fixes & Upgrades in v1.2 (synced with APP_VERSION = "1.2"):
 --   • Fixed main.lua:1852 syntax error (clean single-file build, zero merge issues)
 --   • Radio-Style Smooth Auto Audio Ducking (Attack -> 1.3s Hold -> Slow Rise to 52%)
 --   • Verified 2026 Gemini & OpenRouter Models + Per-Task Selector (Chat/Script/Video/Image/TTS)
@@ -15,7 +15,7 @@ import "android.widget.*"
 pcall(function() import "android.hardware.camera2.*" end)
 
 -- v60.0 Centralized Version & Safe Cache Helper (Audit Fixes)
-APP_VERSION = "1.1"
+APP_VERSION = "1.2"
 -- blind_tool_v16.zip style multi-key & TTS model rotation chain
 VP_TTS_MODEL_CHAIN = { "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts" }
 -- Auto-duck background music / radio to 10% while TTS audio is playing
@@ -2233,6 +2233,19 @@ function onActivityResult(requestCode, resultCode, data)
     else
       _vpQuranPickCallback = nil
     end
+  elseif requestCode == 973 then
+    if resultCode == Activity.RESULT_OK and data ~= nil then
+      pcall(function()
+        local uri = data.getData()
+        if uri and _vpImgPickCallback then
+          local cb = _vpImgPickCallback
+          _vpImgPickCallback = nil
+          cb(uri)
+        end
+      end)
+    else
+      _vpImgPickCallback = nil
+    end
   end
 end
 
@@ -2251,8 +2264,10 @@ function startVoiceInput(callback)
 end
 
 function onPause()
-  local allowBg = pref.getBoolean("bg_play", false)
-  if not allowBg then
+  -- Keep active recording, radio, and player alive when going Home or switching apps
+  local allowBg = pref.getBoolean("bg_play", true)
+  local recActive = (vpActiveRecState and vpActiveRecState.isRec == true)
+  if (not allowBg) and (not recActive) then
     pcall(function()
       if player and player.isPlaying() then
         player.pause()
@@ -2266,8 +2281,9 @@ function onPause()
 end
 
 function onStop()
-  local allowBg = pref.getBoolean("bg_play", false)
-  if not allowBg then
+  local allowBg = pref.getBoolean("bg_play", true)
+  local recActive = (vpActiveRecState and vpActiveRecState.isRec == true)
+  if (not allowBg) and (not recActive) then
     pcall(function()
       if player and player.isPlaying() then
         player.pause()
@@ -2278,6 +2294,10 @@ function onStop()
       end
     end)
   end
+end
+
+function onResume()
+  -- Smoothly resume where the user left off without restarting app state
 end
 
 ----------------------------------------------------------------
@@ -5543,7 +5563,7 @@ end
 -- =========================================================================
 -- ============================================================
 -- VisionPro Pro Audio & Video Editor Module (v16.0)
--- Designed for: VoicePulse AI Studio (Version 1.1)
+-- Designed for: VoicePulse AI Studio (Version 1.2)
 -- Platform: Jieshuo Screen Reader / AndroLua+ (Lua 5.3+)
 -- Features:
 --   • Accessible Media Player Integration (Editor button)
@@ -6120,6 +6140,7 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
 
     -- Encode raw 16-bit PCM file to AAC .m4a
     local function encodePcmToM4a(pcmPath, m4aPath, rate, ch, pStart, pEnd, label)
+      pcall(function() luajava.bindClass("android.os.Process").setThreadPriority(-16) end)
       local totalPcmBytes = File(pcmPath).length()
       if totalPcmBytes <= 0 then error("Empty PCM data to encode.") end
 
@@ -6250,12 +6271,12 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
       local str = tonumber(strength) or 2
       if str < 1 then str = 1 elseif str > 3 then str = 3 end
 
-      -- Parameters tuned for dramatic, clearly audible music removal while keeping voice intelligible
-      local hpFreq   = (str == 1) and 220.0  or ((str == 2) and 310.0  or 380.0)
-      local lpFreq   = (str == 1) and 4200.0 or ((str == 2) and 3300.0 or 2700.0)
-      local sideSub  = (str == 1) and 0.45   or ((str == 2) and 0.85   or 1.0)
-      local gateMult = (str == 1) and 1.6    or ((str == 2) and 2.8    or 4.2)
-      local gateFlr  = (str == 1) and 0.25   or ((str == 2) and 0.05   or 0.01)
+      -- Natural, warm speech-preserving tuning (eliminates robotic/telephone effect)
+      local hpFreq   = (str == 1) and 85.0   or ((str == 2) and 105.0  or 135.0)
+      local lpFreq   = (str == 1) and 9500.0 or ((str == 2) and 7800.0 or 6500.0)
+      local sideSub  = (str == 1) and 0.25   or ((str == 2) and 0.45   or 0.62)
+      local gateMult = (str == 1) and 1.05   or ((str == 2) and 1.35   or 1.65)
+      local gateFlr  = (str == 1) and 0.38   or ((str == 2) and 0.22   or 0.14)
 
       -- Biquad filter builder
       local function makeBiquadHP(fc, fs, Q)
@@ -6459,6 +6480,17 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
       local buf = byte[32768]
       local pos = 0
       local total = File(inPcm).length()
+      if endB <= startB then
+        -- Invalid range guard: copy original audio untouched instead of muting everything
+        local n0 = fis.read(buf)
+        while n0 ~= -1 do
+          fos.write(buf, 0, n0)
+          n0 = fis.read(buf)
+        end
+        fis.close() fos.close()
+        return
+      end
+      if total > 0 and endB > total then endB = total end
       local n = fis.read(buf)
       while n ~= -1 do
         if pos + n > startB and pos < endB then
@@ -6666,7 +6698,7 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
       end
 
       mux.start()
-      local buf = ByteBuffer.allocate(1024 * 1024)
+      local buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
       local info = MediaCodec.BufferInfo()
 
       vExt.selectTrack(srcVTrack)
@@ -7055,7 +7087,7 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
         if endUs <= 0 or endUs > durUs then endUs = durUs end
 
         mux.start()
-        local buf = ByteBuffer.allocate(1024 * 1024)
+        local buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
         local info = MediaCodec.BufferInfo()
 
         local function writeTrackSegment(sTrack, dTrack, tStart, tEnd, ptsOff)
@@ -7212,7 +7244,7 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
         end
 
         mux.start()
-        local buf = ByteBuffer.allocate(1024 * 1024)
+        local buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
         local info = MediaCodec.BufferInfo()
         local vOff = 0
         local lastWrittenV = -1
@@ -8142,7 +8174,7 @@ function edLaunchMediaWorker(mode, cfgJson, outPath, flagPath, progPath)
         if srcV == -1 then vExt.release() mux.release() error("No video track found.") end
         mux.start()
         vExt.selectTrack(srcV)
-        local buf = ByteBuffer.allocate(1024 * 1024)
+        local buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
         local info = MediaCodec.BufferInfo()
         while true do
           buf.clear()
@@ -8687,9 +8719,12 @@ function openProMediaEditor(mediaUri, mediaName, forceVideo)
         speak("Please set valid start and end times first.")
         return
       end
+      local rangeMsg = string.format("Muting only %.1fs to %.1fs (full video/audio kept)", sMs / 1000.0, eMs / 1000.0)
+      Toast.makeText(activity, rangeMsg, 1).show()
+      pcall(function() speak(rangeMsg) end)
       launchEditorOp(
         isVideo and "video_mute_range" or "audio_mute_range",
-        (isVideo and "Muting Selected Video Section (Full Length)" or "Muting Selected Audio Section (Full Length)"),
+        rangeMsg,
         "MutedSection",
         { startMs = sMs, endMs = eMs }
       )
@@ -9770,7 +9805,7 @@ function playCurrentMedia(list, names, index, listTitle, parentMenu)
  {Button,text="Transcribe Audio (AI)",id="bTranscribe",textColor="#1A73E8",contentDescription="Transcribe Audio with AI"},
  {Button,text="Describe Video (AI)",id="bDescribeVid",textColor="#673AB7",contentDescription="Describe Video with AI"},
  {Button,text="Video to Audio",id="bVidToAud",textColor="#00897B",contentDescription="Convert Video to Audio"},
- {Button,text="Convert Audio",id="bAudConvert",textColor="#00897B",contentDescription="Convert Audio Format"},
+ {Button,text="Audio to Video",id="bAudConvert",textColor="#00897B",contentDescription="Convert Audio to Video with AI Emoji or Gallery Image"},
  {Button,text="File Details",id="bDetails",contentDescription="File Details"},
  {Button,text="Rename File",id="bRename",contentDescription="Rename File"},
  {Button,text="Share File",id="bShare",contentDescription="Share File"},
@@ -10049,7 +10084,7 @@ function playCurrentMedia(list, names, index, listTitle, parentMenu)
 
  ui.bAudConvert.onClick=function()
    pcall(function() if player and player.isPlaying() then player.pause() ui.bPlay.setText("Play") end end)
-   showVideoToAudioDialog(list[index], names[index])
+   showAudioToVideoStudio(list[index], names[index])
  end
 
  ui.bVidToAud.onClick=function()
@@ -11230,6 +11265,307 @@ function showAiVoiceRecorder()
   dlg.show()
 end
 
+
+-- ============================================================
+-- AUDIO TO VIDEO STUDIO (AI Auto Emoji/Visuals + Gallery Image)
+-- Fast 1fps AVC + 4MB Direct zero-copy MediaMuxer for large audios
+-- ============================================================
+local function _vpPickGalleryImageForA2V(onDone)
+  _vpImgPickCallback = function(uri)
+    local p = _vpGetUriRealPath(uri, "Images")
+    if onDone then onDone(p, uri) end
+  end
+  pcall(function()
+    local intent = Intent(Intent.ACTION_GET_CONTENT)
+    intent.setType("image/*")
+    intent.addCategory(Intent.CATEGORY_OPENABLE)
+    activity.startActivityForResult(Intent.createChooser(intent, "Select Background Image"), 973)
+  end)
+end
+
+local function _vpPickAiMoodVisual(title)
+  local t = tostring(title or ""):lower()
+  if t:find("quran") or t:find("surah") or t:find("islam") or t:find("naat") or t:find("dua") or t:find("allah") then
+    return "#0D472A", "Quran & Islamic Audio", "☪️  ✨  🕌"
+  elseif t:find("sad") or t:find("gham") or t:find("dard") or t:find("poetry") or t:find("shayari") then
+    return "#263238", "Poetry & Mood Audio", "🌙  💔  ✍️"
+  elseif t:find("happy") or t:find("party") or t:find("song") or t:find("music") or t:find("beat") then
+    return "#4A148C", "Music & Vibe", "🎵  🎶  🎧"
+  elseif t:find("story") or t:find("hikayat") or t:find("rumi") or t:find("book") or t:find("news") then
+    return "#1A237E", "Audio Story / News", "📖  🎙️  ✨"
+  elseif t:find("braille") or t:find("learn") or t:find("course") or t:find("edu") then
+    return "#004D40", "Learning & Braille", "🎓  💡  📘"
+  end
+  return "#0F2027", "VoicePulse AI Studio", "🎙️  🎵  ✨"
+end
+
+function showAudioToVideoStudio(initialAudioPath, initialAudioName)
+  local selectedAudio = tostring(initialAudioPath or "")
+  local selectedName = tostring(initialAudioName or "")
+  local selectedImgPath = ""
+  local ui = {}
+
+  local lay = {
+    ScrollView, layout_width="fill", layout_height="wrap_content",
+    { LinearLayout, orientation="vertical", padding="14dp", layout_width="fill",
+      { TextView, text="Audio to Video Studio", textSize="18sp", textColor="#FFFFFF", backgroundColor="#00695C", padding="10dp", gravity="center", typeface=Typeface.DEFAULT_BOLD },
+      { TextView, id="tvAudInfo", text=(selectedName ~= "" and ("Audio: " .. selectedName) or "Audio: None selected"), textSize="13sp", textColor="#222222", paddingTop="8dp" },
+      { Button, id="btPickAudio", text="Select / Change Audio File", layout_width="fill", marginTop="4dp" },
+      { EditText, id="edTitle", hint="Video title / caption text (optional)", text=selectedName, layout_width="fill", singleLine=true, marginTop="6dp" },
+      { CheckBox, id="cbAiEmoji", text="AI Auto Visuals & Emojis (Auto-match audio mood)", checked=true, layout_width="fill", paddingTop="6dp" },
+      { CheckBox, id="cbGalleryImg", text="Use Image from Gallery", checked=false, layout_width="fill" },
+      { TextView, id="tvImgInfo", text="Background Image: Auto AI Theme", textSize="12sp", textColor="#555555", paddingBottom="4dp" },
+      { Button, id="btPickImg", text="Pick Image from Gallery", layout_width="fill", visibility=8, marginBottom="6dp" },
+      { TextView, id="tvStatus", text="Fast processing mode enabled (4MB Direct buffer)", textSize="12sp", textColor="#00695C", paddingTop="4dp" },
+      { Button, id="btConvert", text="CREATE VIDEO (.MP4)", layout_width="fill", backgroundColor="#00695C", textColor="#FFFFFF", typeface=Typeface.DEFAULT_BOLD, padding="12dp", marginTop="8dp" }
+    }
+  }
+  local view = loadlayout(lay, ui)
+  local dlg = AlertDialog.Builder(activity).setView(view).setNegativeButton("Close", nil).create()
+
+  ui.cbGalleryImg.setOnCheckedChangeListener(luajava.createProxy("android.widget.CompoundButton$OnCheckedChangeListener", {
+    onCheckedChanged = function(btn, isChecked)
+      ui.btPickImg.setVisibility(isChecked and 0 or 8)
+      if isChecked then
+        ui.tvImgInfo.setText(selectedImgPath ~= "" and ("Gallery Image: " .. selectedImgPath:match("([^/]+)$")) or "Tap Pick Image from Gallery below")
+      else
+        ui.tvImgInfo.setText("Background Image: Auto AI Theme")
+      end
+    end
+  }))
+
+  ui.btPickAudio.onClick = function()
+    _vpPickQuranAudio(function(realPath, fn)
+      selectedAudio = tostring(realPath or "")
+      selectedName = tostring(fn or "Audio")
+      ui.tvAudInfo.setText("Audio: " .. selectedName)
+      if tostring(ui.edTitle.getText() or "") == "" then ui.edTitle.setText(selectedName) end
+    end, "Uploads")
+  end
+
+  ui.btPickImg.onClick = function()
+    _vpPickGalleryImageForA2V(function(p)
+      selectedImgPath = tostring(p or "")
+      ui.tvImgInfo.setText("Gallery Image: " .. (selectedImgPath:match("([^/]+)$") or "Selected"))
+    end)
+  end
+
+  ui.btConvert.onClick = function()
+    if selectedAudio == "" then
+      Toast.makeText(activity, "Please select an audio file first.", 1).show()
+      return
+    end
+    local useAi = ui.cbAiEmoji.isChecked()
+    local useGal = ui.cbGalleryImg.isChecked()
+    local capTitle = tostring(ui.edTitle.getText() or selectedName)
+    if capTitle == "" then capTitle = "VoicePulse Audio Video" end
+    local safeBase = capTitle:gsub('[\\/:*?"<>|]', "_"):sub(1, 50)
+    if safeBase == "" then safeBase = "AudioVideo" end
+    local outDir = "/sdcard/Download/VoicePulse_Videos/"
+    pcall(function() File(outDir).mkdirs() end)
+    local outPath = outDir .. safeBase .. "_" .. os.date("%Y%m%d_%H%M%S") .. ".mp4"
+    local bgHex, moodLabel, emojis = _vpPickAiMoodVisual(capTitle)
+
+    ui.tvStatus.setText("Creating video... please wait")
+    ui.btConvert.setEnabled(false)
+    Toast.makeText(activity, "Converting audio to video...", 0).show()
+
+    thread(function(aPath, oPath, imgP, useA, useG, cTitle, bHex, mLabel, emo)
+      require "import"
+      import "java.io.File"
+      import "java.nio.ByteBuffer"
+      import "android.graphics.Bitmap"
+      import "android.graphics.BitmapFactory"
+      import "android.graphics.Canvas"
+      import "android.graphics.Color"
+      import "android.graphics.Paint"
+      import "android.media.MediaExtractor"
+      import "android.media.MediaFormat"
+      import "android.media.MediaMuxer"
+      import "android.media.MediaCodec"
+      import "android.media.MediaCodecInfo"
+      import "android.media.MediaMetadataRetriever"
+
+      local ok, err = pcall(function()
+        luajava.bindClass("android.os.Process").setThreadPriority(-10)
+        -- 1. Build 1280x720 background frame (Gallery or AI Auto Emoji Canvas)
+        local W, H = 1280, 720
+        local bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        local canvas = Canvas(bmp)
+        local bgColor = Color.parseColor(bHex)
+        canvas.drawColor(bgColor)
+        if useG and imgP ~= "" and File(imgP).exists() then
+          local galBmp = BitmapFactory.decodeFile(imgP)
+          if galBmp then
+            local srcRect = luajava.bindClass("android.graphics.Rect")(0, 0, galBmp.getWidth(), galBmp.getHeight())
+            local dstRect = luajava.bindClass("android.graphics.Rect")(0, 0, W, H)
+            canvas.drawBitmap(galBmp, srcRect, dstRect, nil)
+            galBmp.recycle()
+          end
+        end
+        local paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.setTextAlign(Paint.Align.CENTER)
+        if useA then
+          paint.setColor(Color.argb(110, 0, 0, 0))
+          canvas.drawRect(0, 0, W, H, paint)
+          paint.setColor(Color.WHITE)
+          paint.setTextSize(88)
+          canvas.drawText(emo, W / 2, H / 2 - 40, paint)
+          paint.setTextSize(42)
+          canvas.drawText(cTitle:sub(1, 38), W / 2, H / 2 + 55, paint)
+          paint.setColor(Color.parseColor("#B2DFDB"))
+          paint.setTextSize(28)
+          canvas.drawText(mLabel, W / 2, H / 2 + 110, paint)
+        end
+
+        -- 2. Get audio duration
+        local durMs = 10000
+        pcall(function()
+          local mmr = MediaMetadataRetriever()
+          mmr.setDataSource(aPath)
+          durMs = tonumber(mmr.extractMetadata(mmr.METADATA_KEY_DURATION)) or 10000
+          mmr.release()
+        end)
+        if durMs < 1000 then durMs = 1000 end
+
+        -- 3. Convert bitmap to a single NV12/I420 frame buffer for super-fast AVC encode
+        local pixels = luajava.newArray(luajava.bindClass("java.lang.Integer").TYPE, W * H)
+        bmp.getPixels(pixels, 0, W, 0, 0, W, H)
+        bmp.recycle()
+        local yuv = luajava.newArray(luajava.bindClass("java.lang.Byte").TYPE, W * H * 3 // 2)
+        local yIdx = 0
+        local uvIdx = W * H
+        for j = 0, H - 1 do
+          for i = 0, W - 1 do
+            local c = pixels[j * W + i]
+            local R = (c >> 16) & 0xFF
+            local G = (c >> 8) & 0xFF
+            local B = c & 0xFF
+            local Y = ((66 * R + 129 * G + 25 * B + 128) >> 8) + 16
+            if Y < 0 then Y = 0 elseif Y > 255 then Y = 255 end
+            if Y > 127 then Y = Y - 256 end
+            yuv[yIdx] = Y
+            yIdx = yIdx + 1
+            if (j % 2 == 0) and (i % 2 == 0) then
+              local U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128
+              local V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128
+              if U < 0 then U = 0 elseif U > 255 then U = 255 end
+              if V < 0 then V = 0 elseif V > 255 then V = 255 end
+              if U > 127 then U = U - 256 end
+              if V > 127 then V = V - 256 end
+              yuv[uvIdx] = U
+              yuv[uvIdx + 1] = V
+              uvIdx = uvIdx + 2
+            end
+          end
+        end
+
+        -- 4. Prepare audio track extractor (fast direct copy)
+        local aExt = MediaExtractor()
+        aExt.setDataSource(aPath)
+        local srcA, aFmt = -1, nil
+        for i = 0, aExt.getTrackCount() - 1 do
+          local f = aExt.getTrackFormat(i)
+          local mime = tostring(f.getString("mime") or "")
+          if mime:match("^audio/") then
+            srcA = i
+            aFmt = f
+            break
+          end
+        end
+        if srcA == -1 then aExt.release() error("No audio track found in file.") end
+
+        -- 5. Fast 1fps H.264 encoder + MediaMuxer
+        local vFmt = MediaFormat.createVideoFormat("video/avc", W, H)
+        vFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+        vFmt.setInteger(MediaFormat.KEY_BIT_RATE, 600000)
+        vFmt.setInteger(MediaFormat.KEY_FRAME_RATE, 1)
+        vFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+        local enc = MediaCodec.createEncoderByType("video/avc")
+        enc.configure(vFmt, nil, nil, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        enc.start()
+
+        local mux = MediaMuxer(oPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        local dstV, dstA, muxStarted = -1, -1, false
+        local bInfo = MediaCodec.BufferInfo()
+        local totalFrames = math.max(1, math.ceil(durMs / 1000.0))
+        local sent = 0
+        local doneEnc = false
+
+        while not doneEnc do
+          if sent < totalFrames then
+            local inIdx = enc.dequeueInputBuffer(10000)
+            if inIdx >= 0 then
+              local inBuf = enc.getInputBuffer(inIdx)
+              inBuf.clear()
+              inBuf.put(yuv)
+              local ptsUs = sent * 1000000
+              sent = sent + 1
+              local flags = (sent >= totalFrames) and MediaCodec.BUFFER_FLAG_END_OF_STREAM or 0
+              enc.queueInputBuffer(inIdx, 0, #yuv, ptsUs, flags)
+            end
+          end
+          local outIdx = enc.dequeueOutputBuffer(bInfo, 10000)
+          if outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED then
+            dstV = mux.addTrack(enc.getOutputFormat())
+            dstA = mux.addTrack(aFmt)
+            mux.start()
+            muxStarted = true
+          elseif outIdx >= 0 then
+            local outBuf = enc.getOutputBuffer(outIdx)
+            if muxStarted and bInfo.size > 0 and (bInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 then
+              outBuf.position(bInfo.offset)
+              outBuf.limit(bInfo.offset + bInfo.size)
+              mux.writeSampleData(dstV, outBuf, bInfo)
+            end
+            enc.releaseOutputBuffer(outIdx, false)
+            if (bInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) ~= 0 then
+              doneEnc = true
+            end
+          end
+        end
+        enc.stop()
+        enc.release()
+
+        -- 6. Copy full original audio track with 4MB Direct buffer
+        if muxStarted and dstA ~= -1 then
+          aExt.selectTrack(srcA)
+          local abuf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
+          local aInfo = MediaCodec.BufferInfo()
+          while true do
+            abuf.clear()
+            local sz = aExt.readSampleData(abuf, 0)
+            if sz < 0 then break end
+            aInfo.offset = 0
+            aInfo.size = sz
+            aInfo.flags = aExt.getSampleFlags()
+            aInfo.presentationTimeUs = aExt.getSampleTime()
+            mux.writeSampleData(dstA, abuf, aInfo)
+            aExt.advance()
+          end
+        end
+        aExt.release()
+        if muxStarted then mux.stop() end
+        mux.release()
+      end)
+
+      activity.runOnUiThread(function()
+        ui.btConvert.setEnabled(true)
+        if ok then
+          ui.tvStatus.setText("Saved: " .. oPath)
+          Toast.makeText(activity, "Video created in Download/VoicePulse_Videos/!", 1).show()
+          pcall(function() speak("Audio converted to video successfully.") end)
+        else
+          ui.tvStatus.setText("Error: " .. tostring(err))
+          Toast.makeText(activity, "Audio to Video failed: " .. tostring(err), 1).show()
+        end
+      end)
+    end, selectedAudio, outPath, selectedImgPath, useAi, useGal, capTitle, bgHex, moodLabel, emojis)
+  end
+
+  dlg.show()
+end
+
 function openMediaPlayerMenu()
   local subTabs = {
     "Recent Media",
@@ -11238,7 +11574,9 @@ function openMediaPlayerMenu()
     "🎙️ Voice Recorder Pro (Noise Cancel + FX)",
     "🎧 Add Music to Voice (Auto Duck 10%/52%)",
     "Pro Audio Editor",
+    "Audio to Video (AI Emoji / Gallery)",
     "Pro Video Editor",
+    "Video to Audio (Extract MP3/M4A)",
     "Quick Search All Media",
     "Select Media",
     "My Favorites",
@@ -11267,6 +11605,16 @@ function openMediaPlayerMenu()
        AlertDialog.Builder(activity).setTitle("Select Audio to Edit")
        .setItems(arr.toArray(String[arr.size()]), function(d, idx)
          showAudioEditor(audioList[idx + 1], audioNames[idx + 1])
+       end).setNegativeButton("Cancel", nil).show()
+    elseif cmd=="Audio to Video (AI Emoji / Gallery)" then
+       showAudioToVideoStudio(nil, nil)
+    elseif cmd=="Video to Audio (Extract MP3/M4A)" then
+       if #videoNames == 0 then speak("No video files found") return end
+       local arr = ArrayList()
+       for _, nm in ipairs(videoNames) do arr.add(nm) end
+       AlertDialog.Builder(activity).setTitle("Select Video to Extract Audio")
+       .setItems(arr.toArray(String[arr.size()]), function(d, idx)
+         showVideoToAudioDialog(videoList[idx + 1], videoNames[idx + 1])
        end).setNegativeButton("Cancel", nil).show()
     elseif cmd=="Pro Video Editor" then
        if #videoNames == 0 then speak("No video files found") return end
@@ -17697,7 +18045,7 @@ function startStoryMp4BuildAsync(sceneList, rawPcmPath, outMp4Path, doneFlagPath
       aExt.selectTrack(aSrcTrack)
 
       finalMux.start()
-      local mBuf = ByteBuffer.allocate(512 * 1024)
+      local mBuf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
       local mInfo = MediaCodec.BufferInfo()
 
       local vidFrameIdx = 0
@@ -25669,58 +26017,141 @@ function showSmartFileManager()
     local root = getRootDir()
     local scanDirs = {}
     if cat == "Downloads" then
-      scanDirs = { root .. "/Download" }
+      scanDirs = {
+        root .. "/Download",
+        root .. "/Download/VoicePulse_Downloads",
+        root .. "/Download/VoicePulse_Exports"
+      }
     else
       scanDirs = {
         root .. "/Download",
+        root .. "/Download/VoicePulse_Downloads",
         root .. "/Documents",
         root .. "/Music",
         root .. "/Movies",
         root .. "/DCIM/Camera",
-        activity.getFilesDir().getAbsolutePath() .. "/VoiceRecordings"
+        root .. "/Recordings",
+        root .. "/VoicePulse",
+        root .. "/VoicePulse/Braille",
+        root .. "/VoicePulse/Quran",
+        root .. "/VoicePulse/Stories",
+        root .. "/VisionPro/MyFolders",
+        root .. "/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio",
+        root .. "/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video",
+        root .. "/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents",
+        activity.getFilesDir().getAbsolutePath() .. "/VoiceRecordings",
+        activity.getFilesDir().getAbsolutePath() .. "/VoicePulse_Audio"
       }
+      pcall(function()
+        local ef = activity.getExternalFilesDir(nil)
+        if ef then
+          local ep = tostring(ef.getAbsolutePath())
+          table.insert(scanDirs, ep .. "/VoicePulse_Audio/Braille")
+          table.insert(scanDirs, ep .. "/VoicePulse_Audio/Quran")
+          table.insert(scanDirs, ep .. "/VoicePulse_Audio/Stories")
+          table.insert(scanDirs, ep .. "/VoicePulse_Audio/Uploads")
+          table.insert(scanDirs, ep .. "/VoiceRecordings")
+        end
+      end)
     end
+
     local res = {}
     local seen = {}
     local function isVid(nm) return nm:match("%.mp4$") or nm:match("%.mkv$") or nm:match("%.avi$") or nm:match("%.3gp$") or nm:match("%.mov$") or nm:match("%.webm$") end
-    local function isAud(nm) return nm:match("%.mp3$") or nm:match("%.wav$") or nm:match("%.m4a$") or nm:match("%.aac$") or nm:match("%.ogg$") or nm:match("%.flac$") end
-    local function isDoc(nm) return nm:match("%.pdf$") or nm:match("%.txt$") or nm:match("%.doc$") or nm:match("%.docx$") or nm:match("%.csv$") or nm:match("%.json$") or nm:match("%.lua$") or nm:match("%.html$") end
+    local function isAud(nm) return nm:match("%.mp3$") or nm:match("%.wav$") or nm:match("%.m4a$") or nm:match("%.aac$") or nm:match("%.ogg$") or nm:match("%.flac$") or nm:match("%.opus$") end
+    local function isDoc(nm) return nm:match("%.pdf$") or nm:match("%.txt$") or nm:match("%.doc$") or nm:match("%.docx$") or nm:match("%.csv$") or nm:match("%.json$") or nm:match("%.lua$") or nm:match("%.html$") or nm:match("%.md$") end
+
+    local function maybeAddFile(f, p, nm, sz, mt)
+      if not p or p == "" or seen[p] then return end
+      if not nm or nm == "" then nm = p:match("([^/]+)$") or "File" end
+      local low = nm:lower()
+      local keep = false
+      if cat == "Recent" or cat == "Downloads" or cat == "All Files" then keep = true
+      elseif cat == "Videos" then keep = isVid(low)
+      elseif cat == "Audios" then keep = isAud(low)
+      elseif cat == "Documents" then keep = isDoc(low) end
+      if not keep then return end
+      seen[p] = true
+      table.insert(res, {
+        file = f or File(p), path = p, name = nm, low = low,
+        size = tonumber(sz) or 0,
+        mtime = tonumber(mt) or 0,
+        isMedia = (isVid(low) or isAud(low)),
+        isText = (low:match("%.txt$") or low:match("%.lua$") or low:match("%.json$") or low:match("%.html$") or low:match("%.md$") or low:match("%.csv$"))
+      })
+    end
+
+    -- Pass 1: Direct directory scan (fixed AndroLua+ array length with #fl)
     for _, dp in ipairs(scanDirs) do
       pcall(function()
         local d = File(dp)
         if d.exists() and d.isDirectory() then
           local fl = d.listFiles()
           if fl then
-            local cap = math.min(fl.length - 1, 200)
+            local total = 0
+            pcall(function() total = #fl end)
+            if total == 0 then pcall(function() total = fl.length or 0 end) end
+            local cap = math.min(total - 1, 250)
             for i = 0, cap do
               local f = fl[i]
               if f and f.isFile() then
-                local p = tostring(f.getAbsolutePath())
-                if not seen[p] then
-                  seen[p] = true
-                  local nm = tostring(f.getName())
-                  local low = nm:lower()
-                  local keep = false
-                  if cat == "Recent" or cat == "Downloads" or cat == "All Files" then keep = true
-                  elseif cat == "Videos" then keep = isVid(low)
-                  elseif cat == "Audios" then keep = isAud(low)
-                  elseif cat == "Documents" then keep = isDoc(low) end
-                  if keep then
-                    table.insert(res, {
-                      file = f, path = p, name = nm, low = low,
-                      size = tonumber(f.length()) or 0,
-                      mtime = tonumber(f.lastModified()) or 0,
-                      isMedia = (isVid(low) or isAud(low)),
-                      isText = (low:match("%.txt$") or low:match("%.lua$") or low:match("%.json$") or low:match("%.html$") or low:match("%.md$") or low:match("%.csv$"))
-                    })
-                  end
-                end
+                maybeAddFile(f, tostring(f.getAbsolutePath()), tostring(f.getName()), f.length(), f.lastModified())
               end
             end
           end
         end
       end)
     end
+
+    -- Pass 2: Android MediaStore scan (works on Android 10-15 Scoped Storage!)
+    pcall(function()
+      local cr = activity.getContentResolver()
+      local MediaStore = luajava.bindClass("android.provider.MediaStore")
+      local uris = {}
+      if cat == "Videos" then
+        table.insert(uris, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+      elseif cat == "Audios" then
+        table.insert(uris, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+      else
+        table.insert(uris, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        table.insert(uris, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+        table.insert(uris, MediaStore.Files.getContentUri("external"))
+      end
+      local proj = String({ "_data", "_display_name", "_size", "date_modified" })
+      for _, u in ipairs(uris) do
+        local cur = nil
+        local okQ = pcall(function()
+          cur = cr.query(u, proj, nil, nil, "date_modified DESC")
+        end)
+        if okQ and cur then
+          local count = 0
+          while cur.moveToNext() and count < 150 do
+            local p = nil
+            local nm = nil
+            local sz = 0
+            local mt = 0
+            pcall(function()
+              local iP = cur.getColumnIndex("_data")
+              local iN = cur.getColumnIndex("_display_name")
+              local iS = cur.getColumnIndex("_size")
+              local iM = cur.getColumnIndex("date_modified")
+              if iP >= 0 then p = cur.getString(iP) end
+              if iN >= 0 then nm = cur.getString(iN) end
+              if iS >= 0 then sz = cur.getLong(iS) end
+              if iM >= 0 then mt = (tonumber(cur.getLong(iM)) or 0) * 1000 end
+            end)
+            if p and p ~= "" then
+              if cat ~= "Downloads" or p:lower():find("/download", 1, true) then
+                maybeAddFile(nil, tostring(p), tostring(nm or ""), sz, mt)
+                count = count + 1
+              end
+            end
+          end
+          pcall(function() cur.close() end)
+        end
+      end
+    end)
+
     table.sort(res, function(a, b)
       if cat == "Recent" then return a.mtime > b.mtime end
       local fa = favs[a.path] and 1 or 0
@@ -26032,7 +26463,7 @@ end
 
 
 -- =========================================================================
--- v1.1 CREATOR CAPTION & STATUS STUDIO (100% PURE ENGLISH)
+-- v1.2 CREATOR CAPTION & STATUS STUDIO (100% PURE ENGLISH)
 -- Two Modes: Video Mode / Text Mode
 -- Generates: Full Description, Instagram Story, Facebook Post, Facebook Story, WhatsApp Status
 -- Copy / Share / Save
@@ -26468,7 +26899,7 @@ end
 
 
 -- =========================================================================
--- v1.1 ADVANCED PDF READER PRO (MEDIASTORE SCAN + 50+ LANGUAGES + PAGE BREAK)
+-- v1.2 ADVANCED PDF READER PRO (MEDIASTORE SCAN + 50+ LANGUAGES + PAGE BREAK)
 -- • Instant MediaStore PDF scanner (clean, zero third-party names/links)
 -- • ===PAGE_BREAK=== Page-by-Page Navigation + Read PDF from Start
 -- • Fix Grammar + Generate / Continue Audio + Save PDF & Share
@@ -31795,7 +32226,7 @@ if mainList then mainList.onItemClick=function(l,v,p)
     local okAcc, errAcc = pcall(showAccessibilitySettingsDialog)
     if not okAcc then AlertDialog.Builder(activity).setTitle("Accessibility Error").setMessage(tostring(errAcc)).setPositiveButton("OK", nil).show() end
  elseif cmd=="More Options (Settings)" then
-    local currentBgStatus = pref.getBoolean("bg_play", false) and "ON" or "OFF"
+    local currentBgStatus = pref.getBoolean("bg_play", true) and "ON" or "OFF"
     local topOpts = ArrayList()
     topOpts.add("Background Play: " .. currentBgStatus)
     local curAnn = pref.getBoolean("inapp_speech_announcer", true) and "ON" or "OFF"
@@ -31817,7 +32248,7 @@ if mainList then mainList.onItemClick=function(l,v,p)
     AlertDialog.Builder(activity).setTitle("Settings & More Options").setItems(topOpts.toArray(String[topOpts.size()]), function(d,i)
         local sel = topOpts.get(i)
         if string.find(sel, "Background Play") then
-            local newStatus = not pref.getBoolean("bg_play", false)
+            local newStatus = not pref.getBoolean("bg_play", true)
             pref.edit().putBoolean("bg_play", newStatus).commit()
             Toast.makeText(activity, "Background Play set to: " .. (newStatus and "ON" or "OFF"), 1).show()
         elseif string.find(sel, "Speech Announcer") then
